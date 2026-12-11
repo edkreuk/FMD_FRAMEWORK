@@ -1,0 +1,90 @@
+table Entity
+	lineageTag: b65e9cdc-fbc4-441f-8c96-5cd48f3fd0b0
+
+	/// Number of active entities (active Silver, Bronze and landing zone entity) in the current inventory.
+	measure 'Active Entities' = CALCULATE ( DISTINCTCOUNT ( Entity[Entity Key] ), KEEPFILTERS ( Entity[Is Active] = TRUE () ) )
+		formatString: #,0
+		displayFolder: Coverage
+		lineageTag: b14ade95-903c-4598-842b-4fa3e07b5e10
+
+	/// Active entities with at least one active data quality rule.
+	measure 'Entities With Active Rules' = CALCULATE ( DISTINCTCOUNT ( 'Rule Coverage'[Entity Key] ), KEEPFILTERS ( 'Rule Coverage'[Is Active] = TRUE () ), KEEPFILTERS ( Entity[Is Active] = TRUE () ) )
+		formatString: #,0
+		displayFolder: Coverage
+		lineageTag: 050defce-7e5f-4946-80ea-a806dd626968
+
+	/// Share of active entities with at least one active rule. Blank when there are no active entities.
+	measure 'Rule Coverage (%)' = DIVIDE ( [Entities With Active Rules], [Active Entities] )
+		formatString: 0.0%
+		displayFolder: Coverage
+		lineageTag: 87641690-291e-4fc3-89b2-ed5a94c95529
+
+	/// Active entities that have no active data quality rule.
+	measure 'Entities Without Active Rules' = [Active Entities] - COALESCE ( [Entities With Active Rules], 0 )
+		formatString: #,0
+		displayFolder: Coverage
+		lineageTag: 0ee0c518-ef93-4db5-83a2-e82d42330a61
+
+	column 'Entity Key'
+		dataType: int64
+		isHidden
+		lineageTag: c830d0fb-2b52-4558-aa98-a62de4e15916
+		summarizeBy: none
+		sourceColumn: Entity Key
+
+	column Entity
+		dataType: string
+		lineageTag: 032fbb2a-e88e-4524-9680-41c5c4dc3616
+		summarizeBy: none
+		sourceColumn: Entity
+
+	column 'Data Source'
+		dataType: string
+		lineageTag: 05f24ede-bb8b-432a-bf0d-862cbf79b2bc
+		summarizeBy: none
+		sourceColumn: Data Source
+
+	column Namespace
+		dataType: string
+		lineageTag: ff9d50b7-d8e4-4cb6-ae56-bbf8d89e368e
+		summarizeBy: none
+		sourceColumn: Namespace
+
+	column Workspace
+		dataType: string
+		lineageTag: 43af9f17-88ca-4efb-9d80-f0e9730d5393
+		summarizeBy: none
+		sourceColumn: Workspace
+
+	column Lakehouse
+		dataType: string
+		lineageTag: e3cc28a2-bfe3-41d6-aec1-467d2f17019a
+		summarizeBy: none
+		sourceColumn: Lakehouse
+
+	column Schema
+		dataType: string
+		lineageTag: 4c8c3d48-a455-4473-b0c3-d206bba84451
+		summarizeBy: none
+		sourceColumn: Schema
+
+	column Table
+		dataType: string
+		lineageTag: 9455fa81-f295-4906-bb25-ba62a02dd043
+		summarizeBy: none
+		sourceColumn: Table
+
+	column 'Is Active'
+		dataType: boolean
+		lineageTag: 6682cfe1-1677-4afe-ac58-e905a2a9a504
+		summarizeBy: none
+		sourceColumn: Is Active
+
+	partition Entity = m
+		mode: directQuery
+		source =
+				let
+				    Source = Sql.Database(SqlServer, SqlDatabase),
+				    Data = Source{[Schema="reporting", Item="vw_DataQualityEntity"]}[Data]
+				in
+				    Data

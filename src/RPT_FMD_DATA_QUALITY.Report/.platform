@@ -1,0 +1,11 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/gitIntegration/platformProperties/2.0.0/schema.json",
+  "metadata": {
+    "type": "Report",
+    "displayName": "FMD Data Quality"
+  },
+  "config": {
+    "version": "2.0",
+    "logicalId": "3ac5ff4d-8288-425a-b442-91c18172fac9"
+  }
+}
