@@ -40,6 +40,11 @@
         "type": "Notebook"
     },
     {
+        "name": "NB_FMD_DQ_SILVER.Notebook",
+        "id": "5d0c7e1a-3b84-4f6e-9a27-6c1f8e2b4d90",
+        "type": "Notebook"
+    },
+    {
         "name": "NB_FMD_LOAD_DEMO_DATA.Notebook",
         "id": "fa1efb9b-28ed-92ed-4b0e-5a1e22fd8f9e",
         "type": "Notebook"

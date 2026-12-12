@@ -1,0 +1,57 @@
+table Date
+	dataCategory: Time
+	lineageTag: 39240d42-5f9b-44e8-b76d-f3f0c6392947
+
+	column Date
+		dataType: dateTime
+		isKey
+		formatString: yyyy-mm-dd
+		lineageTag: 055ce5c4-f8a1-420c-bfac-fdba08facd76
+		summarizeBy: none
+		sourceColumn: Date
+
+	column Year
+		dataType: int64
+		formatString: 0
+		lineageTag: 9193959a-e51c-4e1b-bd79-72a1682427a2
+		summarizeBy: none
+		sourceColumn: Year
+
+	column Month
+		dataType: string
+		lineageTag: 283550e3-4d3e-47c2-a5b5-2b8cc5db6c02
+		summarizeBy: none
+		sourceColumn: Month
+		sortByColumn: 'Month Number'
+
+	column 'Month Number'
+		dataType: int64
+		isHidden
+		formatString: 0
+		lineageTag: 2bb70f97-1c40-40aa-886d-cfc6a70150b2
+		summarizeBy: none
+		sourceColumn: Month Number
+
+	column 'Year Month'
+		dataType: string
+		lineageTag: abf00b88-2166-40eb-955e-cb5c18499c69
+		summarizeBy: none
+		sourceColumn: Year Month
+		sortByColumn: 'Year Month Number'
+
+	column 'Year Month Number'
+		dataType: int64
+		isHidden
+		formatString: 0
+		lineageTag: e6bafcea-d6dc-44a9-8959-491a1681aa64
+		summarizeBy: none
+		sourceColumn: Year Month Number
+
+	partition Date = m
+		mode: directQuery
+		source =
+				let
+				    Source = Sql.Database(SqlServer, SqlDatabase),
+				    Data = Source{[Schema="reporting", Item="vw_DataQualityDate"]}[Data]
+				in
+				    Data

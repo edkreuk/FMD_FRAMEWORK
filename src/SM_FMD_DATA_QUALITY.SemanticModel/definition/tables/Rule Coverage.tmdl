@@ -1,0 +1,88 @@
+table 'Rule Coverage'
+	lineageTag: d7991501-4ff0-44f8-81a0-a61b08c7cd6d
+
+	/// Configured rules in the current selection; blank when none match. Also keeps the coverage table grain non-empty in matrices.
+	measure 'Configured Rules' = COUNTROWS ( 'Rule Coverage' )
+		formatString: #,0
+		displayFolder: Coverage
+		lineageTag: 79209266-a24d-48a7-8efe-08cdd1240431
+
+	/// Active rules on active entities.
+	measure 'Active Rules' = CALCULATE ( COUNTROWS ( 'Rule Coverage' ), KEEPFILTERS ( 'Rule Coverage'[Is Active] = TRUE () ), KEEPFILTERS ( Entity[Is Active] = TRUE () ) )
+		formatString: #,0
+		displayFolder: Coverage
+		lineageTag: 67c6f185-6bbd-45a3-9e75-0e6f0212c230
+
+	/// Active rules on active entities that have no recorded evaluation.
+	measure 'Active Rules Without Results' = CALCULATE ( COUNTROWS ( 'Rule Coverage' ), KEEPFILTERS ( 'Rule Coverage'[Is Active] = TRUE () ), KEEPFILTERS ( Entity[Is Active] = TRUE () ), KEEPFILTERS ( 'Rule Coverage'[Latest Status] = "Never Evaluated" ) )
+		formatString: #,0
+		displayFolder: Coverage
+		lineageTag: 6fdce03e-c699-4462-9492-e3a7c105254e
+
+	/// Share of active, evaluated rules whose latest outcome is Passed. Blank when no rule has been evaluated.
+	measure 'Latest Rule Pass Rate (%)' = VAR Evaluated = CALCULATE ( COUNTROWS ( 'Rule Coverage' ), KEEPFILTERS ( 'Rule Coverage'[Is Active] = TRUE () ), KEEPFILTERS ( Entity[Is Active] = TRUE () ), KEEPFILTERS ( 'Rule Coverage'[Latest Status] <> "Never Evaluated" ) ) VAR Passed = CALCULATE ( COUNTROWS ( 'Rule Coverage' ), KEEPFILTERS ( 'Rule Coverage'[Is Active] = TRUE () ), KEEPFILTERS ( Entity[Is Active] = TRUE () ), KEEPFILTERS ( 'Rule Coverage'[Latest Status] = "Passed" ) ) RETURN IF ( NOT ISBLANK ( Evaluated ), DIVIDE ( COALESCE ( Passed, 0 ), Evaluated ) )
+		formatString: 0.0%
+		displayFolder: Latest Result
+		lineageTag: 58eca10c-4d59-4c06-981d-9770a29e0169
+
+	/// Latest recorded evaluation time (database local time).
+	measure 'Latest Evaluation Time' = MAX ( 'Rule Coverage'[Last Recorded Evaluation] )
+		formatString: yyyy-mm-dd hh:mm:ss
+		displayFolder: Latest Result
+		lineageTag: e97fab3a-3982-4d9b-8cdb-65bdd88cf9b0
+
+	/// Display-only hex colour for the latest status. Not a metric.
+	measure 'Latest Status Color' = SWITCH ( SELECTEDVALUE ( 'Rule Coverage'[Latest Status] ), "Passed", "#107C41", "Warned", "#8A5700", "Quarantined", "#6B3FA0", "Failed", "#B42318", "Error", "#B42318", "#596579" )
+		displayFolder: Display
+		lineageTag: 6f99564d-2e90-4839-867f-8e6c5052b894
+
+	column 'Entity Key'
+		dataType: int64
+		isHidden
+		lineageTag: 90e9f844-abac-4bef-a9bf-a9f1f2eba477
+		summarizeBy: none
+		sourceColumn: Entity Key
+
+	column 'Rule Key'
+		dataType: int64
+		isHidden
+		lineageTag: a1279c12-7856-4de1-8090-95a6b9b1f012
+		summarizeBy: none
+		sourceColumn: Rule Key
+
+	column 'Is Active'
+		dataType: boolean
+		lineageTag: 1d2bdec4-4815-401a-ba6b-daeecd364be5
+		summarizeBy: none
+		sourceColumn: Is Active
+
+	column 'Latest Status'
+		dataType: string
+		sortByColumn: 'Latest Status Order'
+		lineageTag: ced3e665-51fa-4c48-8853-608744f9b29e
+		summarizeBy: none
+		sourceColumn: Latest Status
+
+	column 'Latest Status Order'
+		dataType: int64
+		isHidden
+		formatString: 0
+		lineageTag: 0f1b1ad3-3261-41ae-8b93-485a35f2f71a
+		summarizeBy: none
+		sourceColumn: Latest Status Order
+
+	column 'Last Recorded Evaluation'
+		dataType: dateTime
+		formatString: yyyy-mm-dd hh:mm:ss
+		lineageTag: 4a313fac-19eb-4f19-a27e-ff21ba3f48b7
+		summarizeBy: none
+		sourceColumn: Last Recorded Evaluation
+
+	partition 'Rule Coverage' = m
+		mode: directQuery
+		source =
+				let
+				    Source = Sql.Database(SqlServer, SqlDatabase),
+				    Data = Source{[Schema="reporting", Item="vw_DataQualityRuleCoverage"]}[Data]
+				in
+				    Data

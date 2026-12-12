@@ -1,0 +1,36 @@
+table Rule
+	lineageTag: 7a9e3df9-8239-4722-9121-16c88f5c1a49
+
+	column 'Rule Key'
+		dataType: int64
+		isHidden
+		lineageTag: b7d30eab-9552-4377-ac30-e8f02dce4f2d
+		summarizeBy: none
+		sourceColumn: Rule Key
+
+	column Rule
+		dataType: string
+		lineageTag: 97ea3598-873e-4703-8dd7-f9e3390ffb17
+		summarizeBy: none
+		sourceColumn: Rule
+
+	column Description
+		dataType: string
+		lineageTag: d0e04c81-5396-484e-a3c5-05da43b0fd7d
+		summarizeBy: none
+		sourceColumn: Description
+
+	column Columns
+		dataType: string
+		lineageTag: 25fc83ce-66c3-49fb-9a68-1c20ccfec8ab
+		summarizeBy: none
+		sourceColumn: Columns
+
+	partition Rule = m
+		mode: directQuery
+		source =
+				let
+				    Source = Sql.Database(SqlServer, SqlDatabase),
+				    Data = Source{[Schema="reporting", Item="vw_DataQualityRule"]}[Data]
+				in
+				    Data

@@ -261,6 +261,43 @@ folder_prefix = ""
 
 Execute the **notebook** to apply your configuration and deploy the framework.
 
+### Silver data quality reporting
+
+The setup notebook also deploys the **SM_FMD_DATA_QUALITY** semantic model and **FMD Data Quality** Power BI report into the configuration workspace, after deploying the database. The report has three pages: estate overview, quality trends, and entity/rule detail. It covers Silver entities registered in this framework, not all data in the tenant.
+
+Configure these settings in `NB_SETUP_FMD.ipynb`:
+
+```python
+deploy_data_quality_reporting = True
+data_quality_connection_id = None
+```
+
+The model uses DirectQuery against five `reporting.vw_DataQuality*` views in `SQL_FMD_FRAMEWORK`; setup substitutes the actual provisioned SQL server and database, not their display-name aliases. No passwords, tokens, or environment-specific source IDs are stored in the model or report.
+
+**Connection prerequisites and first deployment**
+
+Setup looks for a Fabric SQL (`FabricSql`) connection, matching by `data_quality_connection_id`, by server/database path, or by the name `FMD_DATA_QUALITY_SQL`. If none exists and the `fabric_sql_sp_*` service principal settings are provided, setup creates `FMD_DATA_QUALITY_SQL` itself. Otherwise create a **Fabric SQL connection** in Fabric **Settings > Manage connections and gateways**. Configure its authentication, grant the deploying identity permission to use the connection, and grant the connection's SQL identity `SELECT` on the reporting views. This is a semantic-model SQL connection, not the pipeline or SQL item ID.
+
+With `data_quality_connection_id = None`, setup requires exactly one accessible `SQL` connection whose connection path is exactly `<actual serverFqdn>;<actual databaseName>`. It accepts `ShareableCloud` and `PersonalCloud` connections, not gateway or implicit automatic connections. Matching is case-sensitive and does not use connection display names. If several connections match, set `data_quality_connection_id` explicitly to the intended connection's ID.
+
+On a fresh installation, the database must exist before its connection can be created. If no compatible connection exists, reporting deployment stops with instructions **before creating or updating either reporting artifact**; the newly provisioned database is retained. Create the connection, set its ID, and rerun setup. Alternatively, complete the initial installation with `deploy_data_quality_reporting = False`, then enable it and rerun after configuring the connection.
+
+The deploying identity needs workspace Contributor access and must own the semantic model to bind it to a connection. A rerun under another identity does not take ownership automatically. Service principals and managed identities also require the applicable tenant settings and supported connection authentication. Setup neither creates credentials nor grants SQL access.
+
+**Deployment and upgrades**
+
+Setup creates or updates the model first, verifies its SQL connection binding, then creates or updates the report with the actual model ID. Reruns preserve the existing item IDs. Duplicate item names/types, incompatible connections, permission errors, and failed asynchronous operations stop deployment instead of silently omitting reporting. Successful binding confirms configuration, not successful SQL query execution: open the report and confirm live results after setup.
+
+The local Power BI project is `src\RPT_FMD_DATA_QUALITY.pbip`, bound to the colocated `SM_FMD_DATA_QUALITY.SemanticModel` folder. Its SQL parameters contain deliberate deployment placeholders; replace them with a development database when opening the model locally. Setup replaces them only in its deployment payload.
+
+**Reading and sharing the report**
+
+Estate overview separates current rule coverage from latest recorded observations. A rule with no results is shown as **Never Evaluated**, not healthy. Latest results are per entity/rule across all history, not proof that a complete pipeline run succeeded; conflicting observations at the latest timestamp are **Ambiguous**.
+
+Date filters affect historical evaluations, not the current configuration/latest-observation snapshot. Timestamps use **database time**. Row-rule checks and violations count a record once per evaluated rule, not distinct records. Table-level `row_count` breaches are shown separately and excluded from row-rate calculations. Invalid counters and unknown statuses are exposed as audit-data issues, and corrupt audit rows cannot contribute to the pass-rate numerator. Historical detail preserves the logged status even when an audit-data issue makes the observation unreliable. Repeated identical audit rows retain their recorded evaluation count.
+
+The model does not add row-level security or inherit each viewer's source-system permissions. Restrict its audience appropriately: entity names, rule configuration, and audit details can be sensitive. Grant report/model access through the configuration workspace or a Power BI app, and grant Build permission only to users who need to create their own reports.
+
 ### Schedule group upgrades
 
 Redeploy the framework database and pipelines together using `NB_SETUP_FMD.ipynb`. The updated DACPAC creates `integration.ScheduleGroup` and `integration.ScheduleGroupEntity`, updates `execution.vw_LoadSourceToLandingzone`, and runs this initialization automatically after schema deployment:

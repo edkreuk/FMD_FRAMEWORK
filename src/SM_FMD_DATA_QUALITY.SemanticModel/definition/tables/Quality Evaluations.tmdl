@@ -1,0 +1,190 @@
+table 'Quality Evaluations'
+	lineageTag: 2ffe07a0-bec3-4ac3-ad0f-a064da37a9c5
+
+	/// Persisted audit rows; identical duplicates are not removed.
+	measure 'Rule Evaluations' = COUNTROWS ( 'Quality Evaluations' )
+		formatString: #,0
+		displayFolder: Evaluations
+		lineageTag: e85546e5-c98b-422e-9372-2176eda6fb4d
+
+	/// Persisted audit rows; blank when none match.
+	measure 'Recorded Evaluations' = COUNTROWS ( 'Quality Evaluations' )
+		formatString: #,0
+		displayFolder: Evaluations
+		lineageTag: 739990fa-7a51-434a-879a-4a5da16a2eac
+
+	/// Audit rows with status Passed and no audit data issue (corrupt Passed rows are excluded).
+	measure 'Passed Evaluations' = CALCULATE ( COUNTROWS ( 'Quality Evaluations' ), 'Quality Evaluations'[Status] = "Passed", KEEPFILTERS ( 'Quality Evaluations'[Audit Issue Flag] = 0 ) )
+		formatString: #,0
+		displayFolder: Evaluations
+		lineageTag: 4796559b-b5f5-4dbf-b87e-baff0cccccf7
+
+	/// Audit rows with status Warned, Quarantined, Failed or Error.
+	measure 'Nonpassing Evaluations' = CALCULATE ( COUNTROWS ( 'Quality Evaluations' ), 'Quality Evaluations'[Status] IN { "Warned", "Quarantined", "Failed", "Error" } )
+		formatString: #,0
+		displayFolder: Evaluations
+		lineageTag: 4f6d0cca-409b-4219-8023-db8576ffe7b6
+
+	/// Share of audit rows with status Passed. Blank when there are no evaluations.
+	measure 'Evaluation Pass Rate (%)' = VAR Total = COUNTROWS ( 'Quality Evaluations' ) RETURN IF ( NOT ISBLANK ( Total ), DIVIDE ( COALESCE ( [Passed Evaluations], 0 ), Total ) )
+		formatString: 0.0%
+		displayFolder: Evaluations
+		lineageTag: 723302f6-db24-4574-8065-44cb9eb97644
+
+	/// Rows checked by row-level rules (row_count excluded; invalid counters and unknown status excluded). Counts row-rule checks, not unique records.
+	measure 'Row-Rule Checks' = SUM ( 'Quality Evaluations'[Row Check Total Rows] )
+		formatString: #,0
+		displayFolder: Row Checks
+		lineageTag: d72c8f47-304b-4f5d-8232-c7b099215e50
+
+	/// Summed failed rows of row-level rules. A record failing several rules is counted per rule; not unique bad or quarantined records.
+	measure 'Row-Rule Violations' = SUM ( 'Quality Evaluations'[Row Check Failed Rows] )
+		formatString: #,0
+		displayFolder: Row Checks
+		lineageTag: ca1cf9fd-c8db-418c-820d-fb744f47ea41
+
+	/// Share of row-rule checks without violation. Blank when no row checks exist.
+	measure 'Row-Rule Check Pass Rate (%)' = DIVIDE ( [Row-Rule Checks] - [Row-Rule Violations], [Row-Rule Checks] )
+		formatString: 0.0%
+		displayFolder: Row Checks
+		lineageTag: 8643b9d4-19d4-4f8a-998a-bef38678ec02
+
+	/// Nonpassing row_count evaluations (table-level breaches, not failed records).
+	measure 'Row-Count Breaches' = CALCULATE ( COUNTROWS ( 'Quality Evaluations' ), 'Quality Evaluations'[Rule Type] = "row_count", 'Quality Evaluations'[Status] IN { "Warned", "Quarantined", "Failed", "Error" } )
+		formatString: #,0
+		displayFolder: Row Checks
+		lineageTag: 8c3efefd-7459-48e1-91b6-75e97279f31d
+
+	/// Latest evaluation time in the selection (database local time).
+	measure 'Last Recorded Evaluation' = MAX ( 'Quality Evaluations'[Evaluation Time] )
+		formatString: yyyy-mm-dd hh:mm:ss
+		displayFolder: Evaluations
+		lineageTag: 429c522f-bd6a-44fd-b43c-acdfb9bb28d9
+
+	/// Audit rows with missing keys or time, unknown status or type, or invalid counters.
+	measure 'Audit Data Issues' = IF ( COUNTROWS ( 'Quality Evaluations' ) > 0, COALESCE ( SUM ( 'Quality Evaluations'[Audit Issue Flag] ), 0 ) )
+		formatString: #,0
+		displayFolder: Data Issues
+		lineageTag: bd7a9ea1-ead1-4795-91ab-067211968bb4
+
+	/// Display-only hex colour for the audit status; neutral grey when the context has audit data issues. Not a metric.
+	measure 'Evaluation Status Color' = IF ( [Audit Data Issues] > 0, "#596579", SWITCH ( SELECTEDVALUE ( 'Quality Evaluations'[Status] ), "Passed", "#107C41", "Warned", "#8A5700", "Quarantined", "#6B3FA0", "Failed", "#B42318", "Error", "#B42318", "#596579" ) )
+		displayFolder: Display
+		lineageTag: fc6a5e17-ab30-43ef-a2a7-b47e10d9ed34
+
+	column 'Entity Key'
+		dataType: int64
+		isHidden
+		lineageTag: 190822cc-4f5b-4e84-9c2a-90291a43efa1
+		summarizeBy: none
+		sourceColumn: Entity Key
+
+	column 'Rule Key'
+		dataType: int64
+		isHidden
+		lineageTag: 6bd621eb-5af7-49b9-89f5-3351d60324b2
+		summarizeBy: none
+		sourceColumn: Rule Key
+
+	column 'Evaluation Date'
+		dataType: dateTime
+		formatString: yyyy-mm-dd
+		lineageTag: d7eb1ba6-19a4-4d21-86f3-7307484fdc9c
+		summarizeBy: none
+		sourceColumn: Evaluation Date
+
+	column 'Evaluation Time'
+		dataType: dateTime
+		formatString: yyyy-mm-dd hh:mm:ss
+		lineageTag: 800110e2-407f-480c-9ff0-9db2270b9c87
+		summarizeBy: none
+		sourceColumn: Evaluation Time
+
+	column 'Logged Rule Name'
+		dataType: string
+		lineageTag: 7bf469f3-c1f3-4eb8-8428-d9578b974157
+		summarizeBy: none
+		sourceColumn: Logged Rule Name
+
+	column 'Rule Type'
+		dataType: string
+		lineageTag: a609e232-b3e3-49ba-b8ae-049cbce4c826
+		summarizeBy: none
+		sourceColumn: Rule Type
+
+	column Severity
+		dataType: string
+		lineageTag: 1b9dacf1-8ccd-436f-895a-02f08a88ae10
+		summarizeBy: none
+		sourceColumn: Severity
+
+	column Status
+		dataType: string
+		lineageTag: ab224913-48a1-41cf-b671-38722455fbd1
+		summarizeBy: none
+		sourceColumn: Status
+
+	column 'Total Rows'
+		dataType: int64
+		formatString: #,0
+		lineageTag: a73a503c-5ed1-45e1-aaa9-f90e57e36fc0
+		summarizeBy: none
+		sourceColumn: Total Rows
+
+	column 'Failed Rows'
+		dataType: int64
+		formatString: #,0
+		lineageTag: 56490b11-8106-47af-9ebd-06d7a33d8ab6
+		summarizeBy: none
+		sourceColumn: Failed Rows
+
+	column 'Pipeline Run'
+		dataType: string
+		lineageTag: 89ade095-3cae-4f1f-9e3b-4de58e2ea9c8
+		summarizeBy: none
+		sourceColumn: Pipeline Run
+
+	column Details
+		dataType: string
+		lineageTag: 63bab3dd-2544-4756-8dc7-8788c62e17ab
+		summarizeBy: none
+		sourceColumn: Details
+
+	column 'Row Check Total Rows'
+		dataType: int64
+		isHidden
+		formatString: #,0
+		lineageTag: 10340199-09d8-4e97-8301-5735e870e414
+		summarizeBy: none
+		sourceColumn: Row Check Total Rows
+
+	column 'Row Check Failed Rows'
+		dataType: int64
+		isHidden
+		formatString: #,0
+		lineageTag: 588350a9-5898-4587-8cf5-63fc57d94865
+		summarizeBy: none
+		sourceColumn: Row Check Failed Rows
+
+	column 'Audit Issue Flag'
+		dataType: int64
+		isHidden
+		formatString: 0
+		lineageTag: a75832b1-678f-4ef1-aeb9-edf91c90ab76
+		summarizeBy: none
+		sourceColumn: Audit Issue Flag
+
+	column 'Audit Issue'
+		dataType: string
+		lineageTag: 30a4d7a0-0b1a-4518-ac75-82471d6d941d
+		summarizeBy: none
+		sourceColumn: Audit Issue
+
+	partition 'Quality Evaluations' = m
+		mode: directQuery
+		source =
+				let
+				    Source = Sql.Database(SqlServer, SqlDatabase),
+				    Data = Source{[Schema="reporting", Item="vw_DataQualityEvaluation"]}[Data]
+				in
+				    Data
