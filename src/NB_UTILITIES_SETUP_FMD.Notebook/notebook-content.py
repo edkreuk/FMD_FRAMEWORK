@@ -1048,21 +1048,40 @@ def _dq_exact_item(items, item_type, name, required=False):
     return matches[0] if matches else None
 
 
+def _dq_same_source(details, expected):
+    details = details or {}
+    norm = lambda path: (path or "").lower().replace(",1433;", ";")
+    return (details.get("type") in ("SQL", "FabricSql")
+            and norm(details.get("path")) == norm(expected["path"]))
+
+
 def _dq_connection(client, server, database, connection_id):
     expected = {"type": "SQL", "path": f"{server};{database}"}
     connections = client.list_all("connections")
+    def normalize(path):
+        host, _, db = (path or "").partition(";")
+        host = host.strip().lower()
+        if host.endswith(",1433"):
+            host = host[:-5]
+        return f"{host};{db.strip().lower()}"
+
+    wanted = normalize(expected["path"])
     candidates = [
         connection for connection in connections
-        if connection.get("connectionDetails") == expected
+        if (connection.get("connectionDetails") or {}).get("type") in ("SQL", "FabricSql")
+        and normalize((connection.get("connectionDetails") or {}).get("path")) == wanted
         and connection.get("connectivityType") in ("ShareableCloud", "PersonalCloud")
         and connection.get("id")
         and (not connection_id or connection["id"] == connection_id)
     ]
     if len(candidates) != 1:
         ids = [connection["id"] for connection in candidates]
+        configured = next((c for c in connections if c.get("id") == connection_id), None) if connection_id else None
+        seen = (configured or {}).get("connectionDetails")
         raise RuntimeError(
             f"Expected one accessible Fabric cloud SQL connection for {expected['path']!r}; "
-            f"found {len(candidates)} (candidate IDs: {ids}, configured ID: {connection_id!r}). "
+            f"found {len(candidates)} (candidate IDs: {ids}, configured ID: {connection_id!r}, "
+            f"configured connection visible: {configured is not None}, its details: {seen}). "
             "In Fabric Settings > Manage connections and gateways, create/choose a cloud SQL "
             "connection with these exact server/database values and valid authentication. "
             "Set data_quality_connection_id to its ID and grant the deploying identity Use "
@@ -1127,7 +1146,7 @@ def deploy_data_quality_reporting_items(workspace_name, workspace_id, sql_item_n
         task["semantic_model_id"] = model_id
         sources_path = f"workspaces/{workspace_id}/items/{model_id}/connections"
         sources = client.list_all(sources_path)
-        if len(sources) != 1 or sources[0].get("connectionDetails") != expected:
+        if len(sources) != 1 or not _dq_same_source(sources[0].get("connectionDetails"), expected):
             raise RuntimeError(f"The deployed model must reference only the provisioned SQL source {expected}; inspect its SQL parameters and source connections.")
         source = sources[0]
         if source.get("id") != selected["id"] or source.get("connectivityType") != selected["connectivityType"]:
@@ -1139,7 +1158,7 @@ def deploy_data_quality_reporting_items(workspace_name, workspace_id, sql_item_n
                         }})
         bound = client.list_all(sources_path)
         if (len(bound) != 1 or bound[0].get("id") != selected["id"]
-                or bound[0].get("connectionDetails") != expected
+                or not _dq_same_source(bound[0].get("connectionDetails"), expected)
                 or bound[0].get("connectivityType") != selected["connectivityType"]):
             raise RuntimeError("SQL connection binding was not confirmed. Check model ownership, connection Use permission and Settings > Gateway and cloud connections; rerun setup.")
         report_definition = _dq_definition(
