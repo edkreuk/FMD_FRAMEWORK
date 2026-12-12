@@ -476,7 +476,7 @@ def assign_workspace_environment(workspace_name, environment_name):
         run_fab_command(
             f"set {workspace_name}.workspace -q sparkSettings.environment.name -i {environment_name} -f",
             capture_output=True,
-            silently_continue=False,
+            silently_continue=True,
         )
         print(f"✅ Environment assigned to workspace '{workspace_name}'")
     except Exception as e:
