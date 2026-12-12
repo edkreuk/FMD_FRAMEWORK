@@ -278,6 +278,15 @@ class DataQualityDeployment(unittest.TestCase):
                 self.assertEqual(self.tasks[-1]["status"], "failed")
                 self.assertFalse(any(method == "POST" for method, _, _, _ in self.fabric.calls))
 
+    def test_pathless_fabricsql_connection_accepted_by_id_or_standard_name(self):
+        base = self.fabric.connections[0]
+        pathless = dict(base, connectionDetails={"type": "FabricSql"})
+        for name, connection_id in [("other", "connection-id"), ("FMD_DATA_QUALITY_SQL", None)]:
+            with self.subTest(name=name):
+                self.fabric.connections = [dict(pathless, displayName=name)]
+                self.deploy(connection_id=connection_id)
+                self.assertEqual(self.tasks[-1]["connection_id"], "connection-id")
+
     def test_explicit_connection_resolves_ambiguity(self):
         self.fabric.connections.append(dict(self.fabric.connections[0], id="second"))
         self.deploy(connection_id="connection-id")

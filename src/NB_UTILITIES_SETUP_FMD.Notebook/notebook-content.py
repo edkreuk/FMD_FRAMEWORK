@@ -1056,40 +1056,52 @@ def _dq_same_source(details, expected):
 
 
 def _dq_connection(client, server, database, connection_id):
+    DQ_CONNECTION_NAME = "FMD_DATA_QUALITY_SQL"
     expected = {"type": "SQL", "path": f"{server};{database}"}
     connections = client.list_all("connections")
-    def normalize(path):
-        host, _, db = (path or "").partition(";")
-        host = host.strip().lower()
-        if host.endswith(",1433"):
-            host = host[:-5]
-        return f"{host};{db.strip().lower()}"
+    cloud = [c for c in connections
+             if c.get("id") and c.get("connectivityType") in ("ShareableCloud", "PersonalCloud")]
 
-    wanted = normalize(expected["path"])
-    candidates = [
-        connection for connection in connections
-        if (connection.get("connectionDetails") or {}).get("type") in ("SQL", "FabricSql")
-        and normalize((connection.get("connectionDetails") or {}).get("path")) == wanted
-        and connection.get("connectivityType") in ("ShareableCloud", "PersonalCloud")
-        and connection.get("id")
-        and (not connection_id or connection["id"] == connection_id)
-    ]
+    def details(connection):
+        return connection.get("connectionDetails") or {}
+
+    def by_path(connection):
+        return details(connection).get("type") in ("SQL", "FabricSql") and _dq_same_source(details(connection), expected)
+
+    # A Fabric SQL (type FabricSql) connection is not tied to one database, so it can
+    # carry no server/database path; accept it by explicit ID or by the standard name.
+    def by_name(connection):
+        return (details(connection).get("type") == "FabricSql"
+                and connection.get("displayName") == DQ_CONNECTION_NAME)
+
+    if connection_id:
+        candidates = [c for c in cloud if c["id"] == connection_id
+                      and (by_path(c) or details(c).get("type") == "FabricSql")]
+    else:
+        candidates = [c for c in cloud if by_path(c)] or [c for c in cloud if by_name(c)]
+    if not candidates and not connection_id:
+        sp = [globals().get(n) for n in ("fabric_sql_sp_tenant_id", "fabric_sql_sp_client_id", "fabric_sql_sp_secret")]
+        if all(sp) and "create_fabric_sql_connection" in globals():
+            new_id = create_fabric_sql_connection(DQ_CONNECTION_NAME, *sp)
+            if new_id:
+                created = [c for c in client.list_all("connections") if c.get("id") == new_id]
+                candidates = created or [{"id": new_id, "connectivityType": "ShareableCloud",
+                                          "displayName": DQ_CONNECTION_NAME}]
     if len(candidates) != 1:
-        ids = [connection["id"] for connection in candidates]
+        ids = [c["id"] for c in candidates]
         configured = next((c for c in connections if c.get("id") == connection_id), None) if connection_id else None
-        seen = (configured or {}).get("connectionDetails")
         raise RuntimeError(
             f"Expected one accessible Fabric cloud SQL connection for {expected['path']!r}; "
             f"found {len(candidates)} (candidate IDs: {ids}, configured ID: {connection_id!r}, "
-            f"configured connection visible: {configured is not None}, its details: {seen}). "
-            "In Fabric Settings > Manage connections and gateways, create/choose a cloud SQL "
-            "connection with these exact server/database values and valid authentication. "
-            "Set data_quality_connection_id to its ID and grant the deploying identity Use "
-            "permission on the connection and ownership of the semantic model. The connection "
-            "identity needs SELECT on the SQL reporting views. Rerun setup; no SQL permissions "
-            "or credentials are granted automatically.")
+            f"configured connection visible: {configured is not None}, its details: "
+            f"{details(configured) if configured else None}). "
+            f"Setup creates a FabricSql connection named {DQ_CONNECTION_NAME!r} when the "
+            "fabric_sql_sp_* service principal settings are provided. Otherwise create a Fabric SQL "
+            f"connection (Settings > Manage connections and gateways), name it {DQ_CONNECTION_NAME!r} "
+            "or set data_quality_connection_id, and grant the deploying identity Use permission "
+            "and ownership of the semantic model. The connection identity needs SELECT on the "
+            "SQL reporting views. No SQL permissions or credentials are granted automatically.")
     return candidates[0], expected
-
 
 def _dq_publish(client, workspace_id, existing, item_type, name, definition):
     collection = "semanticModels" if item_type == "SemanticModel" else "reports"

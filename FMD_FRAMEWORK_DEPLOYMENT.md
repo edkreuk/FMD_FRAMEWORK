@@ -276,7 +276,7 @@ The model uses DirectQuery against five `reporting.vw_DataQuality*` views in `SQ
 
 **Connection prerequisites and first deployment**
 
-Create a **cloud SQL connection** in Fabric **Settings > Manage connections and gateways**, targeting the database's actual server FQDN and database name. Configure its authentication, grant the deploying identity permission to use the connection, and grant the connection's SQL identity `SELECT` on the reporting views. This is a semantic-model SQL connection, not the pipeline or SQL item ID.
+Setup looks for a Fabric SQL (`FabricSql`) connection, matching by `data_quality_connection_id`, by server/database path, or by the name `FMD_DATA_QUALITY_SQL`. If none exists and the `fabric_sql_sp_*` service principal settings are provided, setup creates `FMD_DATA_QUALITY_SQL` itself. Otherwise create a **Fabric SQL connection** in Fabric **Settings > Manage connections and gateways**. Configure its authentication, grant the deploying identity permission to use the connection, and grant the connection's SQL identity `SELECT` on the reporting views. This is a semantic-model SQL connection, not the pipeline or SQL item ID.
 
 With `data_quality_connection_id = None`, setup requires exactly one accessible `SQL` connection whose connection path is exactly `<actual serverFqdn>;<actual databaseName>`. It accepts `ShareableCloud` and `PersonalCloud` connections, not gateway or implicit automatic connections. Matching is case-sensitive and does not use connection display names. If several connections match, set `data_quality_connection_id` explicitly to the intended connection's ID.
 
