@@ -269,24 +269,19 @@ Configure these settings in `NB_SETUP_FMD.ipynb`:
 
 ```python
 deploy_data_quality_reporting = True
-data_quality_connection_id = None
 ```
 
 The model uses DirectQuery against five `reporting.vw_DataQuality*` views in `SQL_FMD_FRAMEWORK`; setup substitutes the actual provisioned SQL server and database, not their display-name aliases. No passwords, tokens, or environment-specific source IDs are stored in the model or report.
 
 **Connection prerequisites and first deployment**
 
-Setup looks for a Fabric SQL (`FabricSql`) connection, matching by `data_quality_connection_id`, by server/database path, or by the name `FMD_DATA_QUALITY_SQL`. If none exists and the `fabric_sql_sp_*` service principal settings are provided, setup creates `FMD_DATA_QUALITY_SQL` itself. Otherwise create a **Fabric SQL connection** in Fabric **Settings > Manage connections and gateways**. Configure its authentication, grant the deploying identity permission to use the connection, and grant the connection's SQL identity `SELECT` on the reporting views. This is a semantic-model SQL connection, not the pipeline or SQL item ID.
+Reporting deployment needs only the provisioned SQL server and database name: it does not require a connection ID, discover or create cloud connections, or explicitly bind the model to a connection. Fabric manages the model's source connection.
 
-With `data_quality_connection_id = None`, setup requires exactly one accessible `SQL` connection whose connection path is exactly `<actual serverFqdn>;<actual databaseName>`. It accepts `ShareableCloud` and `PersonalCloud` connections, not gateway or implicit automatic connections. Matching is case-sensitive and does not use connection display names. If several connections match, set `data_quality_connection_id` explicitly to the intended connection's ID.
-
-On a fresh installation, the database must exist before its connection can be created. If no compatible connection exists, reporting deployment stops with instructions **before creating or updating either reporting artifact**; the newly provisioned database is retained. Create the connection, set its ID, and rerun setup. Alternatively, complete the initial installation with `deploy_data_quality_reporting = False`, then enable it and rerun after configuring the connection.
-
-The deploying identity needs workspace Contributor access and must own the semantic model to bind it to a connection. A rerun under another identity does not take ownership automatically. Service principals and managed identities also require the applicable tenant settings and supported connection authentication. Setup neither creates credentials nor grants SQL access.
+The deploying identity needs workspace Contributor access. After deployment, check the semantic model's **Settings > Gateway and cloud connections** and configure credentials if Fabric requires them. The identity used to query SQL needs `SELECT` on the reporting views. Service principals and managed identities also require the applicable tenant settings and supported authentication. Setup neither creates reporting credentials nor grants SQL access.
 
 **Deployment and upgrades**
 
-Setup creates or updates the model first, verifies its SQL connection binding, then creates or updates the report with the actual model ID. Reruns preserve the existing item IDs. Duplicate item names/types, incompatible connections, permission errors, and failed asynchronous operations stop deployment instead of silently omitting reporting. Successful binding confirms configuration, not successful SQL query execution: open the report and confirm live results after setup.
+Setup creates or updates the model first with the actual SQL server and database, then creates or updates the report with the actual model ID and verifies the report's model reference. Reruns preserve the existing item IDs. Duplicate item names/types, permission errors, and failed asynchronous operations stop deployment instead of silently omitting reporting. Deployment does not verify SQL credentials or successful query execution: open the report and confirm live results after setup.
 
 The local Power BI project is `src\RPT_FMD_DATA_QUALITY.pbip`, bound to the colocated `SM_FMD_DATA_QUALITY.SemanticModel` folder. Its SQL parameters contain deliberate deployment placeholders; replace them with a development database when opening the model locally. Setup replaces them only in its deployment payload.
 

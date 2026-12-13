@@ -1048,61 +1048,6 @@ def _dq_exact_item(items, item_type, name, required=False):
     return matches[0] if matches else None
 
 
-def _dq_same_source(details, expected):
-    details = details or {}
-    norm = lambda path: (path or "").lower().replace(",1433;", ";")
-    return (details.get("type") in ("SQL", "FabricSql")
-            and norm(details.get("path")) == norm(expected["path"]))
-
-
-def _dq_connection(client, server, database, connection_id):
-    DQ_CONNECTION_NAME = "FMD_DATA_QUALITY_SQL"
-    expected = {"type": "SQL", "path": f"{server};{database}"}
-    connections = client.list_all("connections")
-    cloud = [c for c in connections
-             if c.get("id") and c.get("connectivityType") in ("ShareableCloud", "PersonalCloud")]
-
-    def details(connection):
-        return connection.get("connectionDetails") or {}
-
-    def by_path(connection):
-        return details(connection).get("type") in ("SQL", "FabricSql") and _dq_same_source(details(connection), expected)
-
-    # A Fabric SQL (type FabricSql) connection is not tied to one database, so it can
-    # carry no server/database path; accept it by explicit ID or by the standard name.
-    def by_name(connection):
-        return (details(connection).get("type") == "FabricSql"
-                and connection.get("displayName") == DQ_CONNECTION_NAME)
-
-    if connection_id:
-        candidates = [c for c in cloud if c["id"] == connection_id
-                      and (by_path(c) or details(c).get("type") == "FabricSql")]
-    else:
-        candidates = [c for c in cloud if by_path(c)] or [c for c in cloud if by_name(c)]
-    if not candidates and not connection_id:
-        sp = [globals().get(n) for n in ("fabric_sql_sp_tenant_id", "fabric_sql_sp_client_id", "fabric_sql_sp_secret")]
-        if all(sp) and "create_fabric_sql_connection" in globals():
-            new_id = create_fabric_sql_connection(DQ_CONNECTION_NAME, *sp)
-            if new_id:
-                created = [c for c in client.list_all("connections") if c.get("id") == new_id]
-                candidates = created or [{"id": new_id, "connectivityType": "ShareableCloud",
-                                          "displayName": DQ_CONNECTION_NAME}]
-    if len(candidates) != 1:
-        ids = [c["id"] for c in candidates]
-        configured = next((c for c in connections if c.get("id") == connection_id), None) if connection_id else None
-        raise RuntimeError(
-            f"Expected one accessible Fabric cloud SQL connection for {expected['path']!r}; "
-            f"found {len(candidates)} (candidate IDs: {ids}, configured ID: {connection_id!r}, "
-            f"configured connection visible: {configured is not None}, its details: "
-            f"{details(configured) if configured else None}). "
-            f"Setup creates a FabricSql connection named {DQ_CONNECTION_NAME!r} when the "
-            "fabric_sql_sp_* service principal settings are provided. Otherwise create a Fabric SQL "
-            f"connection (Settings > Manage connections and gateways), name it {DQ_CONNECTION_NAME!r} "
-            "or set data_quality_connection_id, and grant the deploying identity Use permission "
-            "and ownership of the semantic model. The connection identity needs SELECT on the "
-            "SQL reporting views. No SQL permissions or credentials are granted automatically.")
-    return candidates[0], expected
-
 def _dq_publish(client, workspace_id, existing, item_type, name, definition):
     collection = "semanticModels" if item_type == "SemanticModel" else "reports"
     skill = "semantic-model-authoring" if item_type == "SemanticModel" else "powerbi-report-cli"
@@ -1126,8 +1071,8 @@ def _dq_publish(client, workspace_id, existing, item_type, name, definition):
 
 def deploy_data_quality_reporting_items(workspace_name, workspace_id, sql_item_name,
                                        server, database, source_archive, tasks,
-                                       connection_id=None, timeout_seconds=900):
-    """Publish once in CONFIG: SQL exists -> model -> verified SQL binding -> report."""
+                                       timeout_seconds=900):
+    """Publish in CONFIG using the provisioned SQL server/database and actual model ID."""
     client = _DataQualityFabricClient(timeout_seconds)
     start = client.clock.monotonic()
     task = {"task_name": "Deploy FMD Data Quality reporting", "status": "running"}
@@ -1150,29 +1095,11 @@ def deploy_data_quality_reporting_items(workspace_name, workspace_id, sql_item_n
         report = _dq_exact_item(items, "Report", "FMD Data Quality")
         model_definition = _dq_definition(
             source_archive, "SM_FMD_DATA_QUALITY.SemanticModel", server, database)
-        # Validate both artifacts and the connection before changing either service item.
+        # Validate both artifacts before changing either service item.
         _dq_definition(source_archive, "RPT_FMD_DATA_QUALITY.Report", model_id="preflight")
-        selected, expected = _dq_connection(client, server, database, connection_id)
         model_id = _dq_publish(client, workspace_id, model, "SemanticModel",
                                "SM_FMD_DATA_QUALITY", model_definition)
         task["semantic_model_id"] = model_id
-        sources_path = f"workspaces/{workspace_id}/items/{model_id}/connections"
-        sources = client.list_all(sources_path)
-        if len(sources) != 1 or not _dq_same_source(sources[0].get("connectionDetails"), expected):
-            raise RuntimeError(f"The deployed model must reference only the provisioned SQL source {expected}; inspect its SQL parameters and source connections.")
-        source = sources[0]
-        if source.get("id") != selected["id"] or source.get("connectivityType") != selected["connectivityType"]:
-            client.call("POST", f"workspaces/{workspace_id}/semanticModels/{model_id}/bindConnection",
-                        {"connectionBinding": {
-                            "id": selected["id"],
-                            "connectivityType": selected["connectivityType"],
-                            "connectionDetails": source["connectionDetails"],
-                        }})
-        bound = client.list_all(sources_path)
-        if (len(bound) != 1 or bound[0].get("id") != selected["id"]
-                or not _dq_same_source(bound[0].get("connectionDetails"), expected)
-                or bound[0].get("connectivityType") != selected["connectivityType"]):
-            raise RuntimeError("SQL connection binding was not confirmed. Check model ownership, connection Use permission and Settings > Gateway and cloud connections; rerun setup.")
         report_definition = _dq_definition(
             source_archive, "RPT_FMD_DATA_QUALITY.Report", model_id=model_id)
         report_id = _dq_publish(client, workspace_id, report, "Report",
@@ -1194,9 +1121,10 @@ def deploy_data_quality_reporting_items(workspace_name, workspace_id, sql_item_n
             model_ids.append(binding["pbiServiceModelId"])
         if "byPath" in reference or not model_ids or any(value != model_id for value in model_ids):
             raise RuntimeError(f"Report {report_id} did not retain its binding to semantic model {model_id}; inspect report settings and rerun.")
-        task.update(status="success", connection_id=selected["id"], workspace_id=workspace_id)
+        task.update(status="success", workspace_id=workspace_id)
         print(f"Deployed FMD Data Quality: model {model_id}, report {report_id}. "
-              "SQL binding verified; runtime DAX/data validation is still required.")
+              "SQL server/database configured; credentials and runtime DAX/data validation "
+              "must be checked in Fabric.")
         return {"semantic_model_id": model_id, "report_id": report_id, "workspace_id": workspace_id}
     except Exception as exc:
         task.update(status="failed", error=str(exc))

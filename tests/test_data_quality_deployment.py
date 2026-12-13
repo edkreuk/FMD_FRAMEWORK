@@ -188,7 +188,6 @@ class DataQualityDeployment(unittest.TestCase):
         writes = [(path, body) for method, path, body, _ in self.fabric.calls if method == "POST"]
         self.assertEqual([path for path, _ in writes], [
             "workspaces/workspace-id/semanticModels",
-            "workspaces/workspace-id/semanticModels/model-id/bindConnection",
             "workspaces/workspace-id/reports",
             "workspaces/workspace-id/reports/report-id/getDefinition"])
         self.assertEqual(result["semantic_model_id"], "model-id")
@@ -199,10 +198,9 @@ class DataQualityDeployment(unittest.TestCase):
         self.assertIn("definition/tables/Entity.tmdl", model)
         self.assertNotIn(".platform", model)
         self.assertFalse(any(".pbi" in path.split("/") for path in model))
-        binding = writes[1][1]["connectionBinding"]
-        self.assertEqual(binding, {
-            "id": "connection-id", "connectivityType": "ShareableCloud",
-            "connectionDetails": {"type": "SQL", "path": "sql.fabric;actual-database"}})
+        self.assertFalse(any(path == "connections" or path.endswith("/connections")
+                             or path.endswith("/bindConnection")
+                             for _, path, _, _ in self.fabric.calls))
         report_parts = {part["path"]: base64.b64decode(part["payload"])
                         for part in self.fabric.definitions["report-id"]["parts"]}
         self.assertEqual(json.loads(report_parts["definition.pbir"])["datasetReference"], {
@@ -220,7 +218,7 @@ class DataQualityDeployment(unittest.TestCase):
         self.deploy()
         self.fabric.items.append({"id": "unrelated", "type": "Report", "displayName": "Other report"})
         self.fabric.calls.clear()
-        self.deploy(connection_id="connection-id")
+        self.deploy()
         writes = [path for method, path, _, _ in self.fabric.calls if method == "POST"]
         self.assertEqual(writes, [
             "workspaces/workspace-id/semanticModels/model-id/updateDefinition",
@@ -231,7 +229,6 @@ class DataQualityDeployment(unittest.TestCase):
     def test_all_create_update_bind_and_definition_lros_finish_before_success(self):
         self.fabric.async_paths = {
             "workspaces/workspace-id/semanticModels",
-            "workspaces/workspace-id/semanticModels/model-id/bindConnection",
             "workspaces/workspace-id/reports",
             "workspaces/workspace-id/reports/report-id/getDefinition",
             "workspaces/workspace-id/semanticModels/model-id/updateDefinition",
@@ -239,7 +236,7 @@ class DataQualityDeployment(unittest.TestCase):
         }
         self.deploy()
         self.deploy()
-        self.assertEqual(len(self.fabric.operations), 7)
+        self.assertEqual(len(self.fabric.operations), 6)
         self.assertTrue(all(task["status"] == "success" for task in self.tasks))
         for _, path, _, options in self.fabric.calls:
             if path.startswith("operations/"):
@@ -263,41 +260,20 @@ class DataQualityDeployment(unittest.TestCase):
                           for part in definition["parts"] if part["path"].endswith("expressions.tmdl"))
         self.assertIn('"FMD_SQL_DATABASE_PLACEHOLDER.fabric"', expression)
 
-    def test_connection_missing_ambiguous_mismatched_and_gateway_fail_before_writes(self):
+    def test_deployment_does_not_require_accessible_cloud_connections(self):
         original = self.fabric.connections[0]
-        for connections, connection_id in [
-                ([], None), ([original, dict(original, id="second")], None),
-                ([original], "unavailable-id"),
-                ([dict(original, connectivityType="OnPremisesGateway")], None),
-                ([dict(original, connectionDetails={"type": "SQL", "path": "sql.fabric;SQL_ALIAS"})], None)]:
-            with self.subTest(connections=connections, connection_id=connection_id):
+        for connections in [
+                [], [original, dict(original, id="second")],
+                [dict(original, connectivityType="OnPremisesGateway")],
+                [dict(original, connectionDetails={"type": "SQL", "path": "sql.fabric;SQL_ALIAS"})]]:
+            with self.subTest(connections=connections):
                 self.fabric.connections = connections
                 self.fabric.calls.clear()
-                with self.assertRaisesRegex(RuntimeError, "data_quality_connection_id"):
-                    self.deploy(connection_id=connection_id)
-                self.assertEqual(self.tasks[-1]["status"], "failed")
-                self.assertFalse(any(method == "POST" for method, _, _, _ in self.fabric.calls))
-
-    def test_pathless_fabricsql_connection_accepted_by_id_or_standard_name(self):
-        base = self.fabric.connections[0]
-        pathless = dict(base, connectionDetails={"type": "FabricSql"})
-        for name, connection_id in [("other", "connection-id"), ("FMD_DATA_QUALITY_SQL", None)]:
-            with self.subTest(name=name):
-                self.fabric.connections = [dict(pathless, displayName=name)]
-                self.deploy(connection_id=connection_id)
-                self.assertEqual(self.tasks[-1]["connection_id"], "connection-id")
-
-    def test_explicit_connection_resolves_ambiguity(self):
-        self.fabric.connections.append(dict(self.fabric.connections[0], id="second"))
-        self.deploy(connection_id="connection-id")
-        self.assertEqual(self.tasks[-1]["connection_id"], "connection-id")
-
-    def test_unconfirmed_sql_binding_does_not_publish_report_or_claim_success(self):
-        self.fabric.ignore_bind = True
-        with self.assertRaisesRegex(RuntimeError, "binding was not confirmed"):
-            self.deploy()
-        self.assertEqual(self.tasks[-1]["status"], "failed")
-        self.assertNotIn("report-id", self.fabric.definitions)
+                self.deploy()
+                self.assertEqual(self.tasks[-1]["status"], "success")
+                self.assertFalse(any(path == "connections" or path.endswith("/connections")
+                                     or path.endswith("/bindConnection")
+                                     for _, path, _, _ in self.fabric.calls))
 
     def test_wrong_report_binding_fails_readback(self):
         self.fabric.bad_report_binding = True
