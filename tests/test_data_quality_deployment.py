@@ -382,6 +382,33 @@ class FabricOperationHandling(unittest.TestCase):
         self.assertEqual(self.request.call_count, 2)
         self.assertEqual(self.clock.delays, [3, 2])
 
+    def test_regional_operation_and_result_use_public_fabric_endpoint(self):
+        path = "/v1/operations/b7660317-b687-450b-89b6-584582f9ed30"
+        regional = "https://wabi-west-europe-e-primary-redirect.analysis.windows.net"
+        self.request.side_effect = [
+            response(202, headers={"Location": regional + path, "Retry-After": "0"}),
+            response(body={"status": "Succeeded"},
+                     headers={"Location": regional + path + "/result"}),
+            response(body={"id": "model-id"}),
+        ]
+        self.assertEqual(self.client.call("POST", "workspaces/w/semanticModels",
+                                         result_required=True), {"id": "model-id"})
+        self.assertEqual([call.args[1] for call in self.request.call_args_list][1:], [
+            "https://api.fabric.microsoft.com" + path,
+            "https://api.fabric.microsoft.com" + path + "/result"])
+
+    def test_regional_url_rewrite_is_limited_to_operation_locations(self):
+        regional = "https://wabi-west-europe-e-primary-redirect.analysis.windows.net"
+        path = "/v1/operations/b7660317-b687-450b-89b6-584582f9ed30"
+        for url in [regional + "/v1/connections", regional + path + "?token=x",
+                    regional + path + "#fragment",
+                    regional.replace(".net", ".net.evil.example") + path,
+                    regional.replace("https:", "http:") + path]:
+            with self.subTest(url=url):
+                with self.assertRaisesRegex(RuntimeError, "Refusing Fabric"):
+                    self.client.call("GET", url)
+        self.request.assert_not_called()
+
     def test_failed_cancelled_unknown_and_missing_lro_state_raise(self):
         for status in ("Failed", "Cancelled", "Canceled", "Unknown", None):
             with self.subTest(status=status):

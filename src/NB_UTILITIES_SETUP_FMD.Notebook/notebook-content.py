@@ -867,6 +867,15 @@ class _DataQualityFabricClient:
         from urllib.parse import urljoin, urlsplit
         url = urljoin("https://api.fabric.microsoft.com/v1/", path)
         parsed = urlsplit(url)
+        # Fabric can return regional Power BI LRO locations; poll the same
+        # operation through the public Fabric endpoint, never forward its token.
+        if (parsed.scheme == "https"
+                and re.fullmatch(r"wabi-[a-z0-9-]+-redirect\.analysis\.windows\.net", parsed.netloc)
+                and re.fullmatch(
+                    r"/v1/operations/[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-"
+                    r"[0-9a-fA-F]{4}-[0-9a-fA-F]{12}(?:/result)?", parsed.path)
+                and not parsed.query and not parsed.fragment):
+            return "https://api.fabric.microsoft.com" + parsed.path
         if (parsed.scheme != "https" or parsed.netloc != "api.fabric.microsoft.com"
                 or not parsed.path.startswith("/v1/")):
             raise RuntimeError(f"Refusing Fabric continuation/operation URL: {url}")
