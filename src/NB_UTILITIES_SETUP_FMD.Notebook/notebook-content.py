@@ -588,47 +588,33 @@ def deploy_workspaces(domain_name,workspace, workspace_name, environment_name, o
 # -------------------------------
 # Semantic Model and reporting
 # -------------------------------
-def get_semantic_model_id(report_folder):
-    definition_file = os.path.join(report_folder, 'definition.pbir')
-    if os.path.exists(definition_file):
-        with open(definition_file, 'r', encoding='utf-8') as file:
-            content = json.load(file)
-            semantic_model_id = content.get('datasetReference', {}).get('byConnection', {}).get('pbiModelDatabaseName')
-            if semantic_model_id:
-                return semantic_model_id
-    return None
-
-def update_report_definition(tmp_path, workspace_name=None):
+def update_report_definition(tmp_path, workspace_name):
+    """Rewrites definition.pbir (schema 2.x) so the report is live-connected to the deployed semantic model."""
     definition_path = os.path.join(tmp_path, "definition.pbir")
 
     with open(definition_path, "r", encoding="utf8") as file:
         report_definition = json.load(file)
 
     dataset_reference = report_definition.setdefault("datasetReference", {})
-    semantic_model_id = get_semantic_model_id(tmp_path)
+    by_path = dataset_reference.pop("byPath", None) or {}
+    model_name = os.path.basename(by_path.get("path", "").rstrip("/\\")).replace(".SemanticModel", "")
+    if not model_name:
+        raise RuntimeError("Cannot bind report: definition.pbir has no byPath semantic model reference.")
 
-    # byPath references (../<Name>.SemanticModel) are resolved to the deployed model's item ID.
-    by_path = dataset_reference.pop("byPath", None)
-    if by_path and by_path.get("path") and workspace_name:
-        model_name = os.path.basename(by_path["path"].rstrip("/\\"))
-        semantic_model_id = get_item_id(workspace_name, model_name, 'id')
-    if not semantic_model_id:
-        raise RuntimeError("Cannot bind report: deployed semantic model ID not found. Deploy the semantic model first.")
+    semantic_model_id = get_item_id(workspace_name, f"{model_name}.SemanticModel", 'id')
+    if not semantic_model_id or not re.fullmatch(r"[0-9a-fA-F-]{36}", semantic_model_id.strip()):
+        raise RuntimeError(f"Cannot bind report: deployed semantic model '{model_name}' not found in '{workspace_name}'. Deploy the semantic model first.")
 
-    by_connection_obj = {
-            "connectionString": None,
-            "pbiServiceModelId": None,
-            "pbiModelVirtualServerName": "sobe_wowvirtualserver",
-            "pbiModelDatabaseName": semantic_model_id,
-            "name": "EntityDataSource",
-            "connectionType": "pbiServiceXmlaStyleLive",
-        }
-
-    dataset_reference["byConnection"] = by_connection_obj
+    dataset_reference["byConnection"] = {
+        "connectionString": (
+            f"Data Source=powerbi://api.powerbi.com/v1.0/myorg/{workspace_name};"
+            f"Initial Catalog={model_name};"
+            f"access mode=readonly;integrated security=ClaimsToken;semanticmodelid={semantic_model_id}"
+        )
+    }
 
     with open(definition_path, "w", encoding="utf8") as file:
-            json.dump(report_definition, file, indent=4)
-
+        json.dump(report_definition, file, indent=2)
 # -------------------------------
 # Item deployment
 # -------------------------------
@@ -767,6 +753,7 @@ def deploy_item(workspace_name,name, mapping_table, environment_name, tasks, lak
         server = get_item_id(workspace_name, name, 'properties.serverFqdn')
         database_name = get_item_id(workspace_name, name, 'properties.databaseName')
         assign_item_to_folder(workspace_name=workspace_name, item_id=new_id, folder_name='SemanticModel')
+        upsert_mapping(mapping_table, {"Description":deployment_item['name'] , "environment": 'config',"ItemType": 'SemanticModel', "old_id": it["id"],"new_id": new_id})
         mapping_type='SemanticModel'
 
     elif "Report" in name:
