@@ -175,6 +175,16 @@
         "type": "DataPipeline"
     },
    {
+        "name": "SM_FMD_DATA_QUALITY.SemanticModel",
+        "id": "dba7406f-bbc0-4ea0-a206-811823e2d23f",
+        "type": "SemanticModel"
+    },
+        {
+        "name": "RPT_FMD_DATA_QUALITY.Report",
+        "id": "3ac5ff4d-8288-425a-b442-91c18172fac9",
+        "type": "Report"
+    },
+   {
         "name": "ENV_FMD.Environment",
         "id": "4c613d65-f566-4bf3-83be-7d8c773793cd",
         "type": "Environment"

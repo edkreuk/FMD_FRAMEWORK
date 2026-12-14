@@ -17,6 +17,9 @@
 
 # CELL ********************
 
+import re
+
+
 variable_parameters = {
     "key_vault_uri_name": key_vault_uri_name,
     "lakehouse_schema_enabled": lakehouse_schema_enabled,
@@ -543,6 +546,54 @@ def assign_item_to_folder(workspace_name, item_id, folder_name):
     except Exception as e:
         print(f"❌ Failed to assign folder: {e}")
 
+def get_semantic_model_id(report_folder):
+    definition_file = os.path.join(report_folder, 'definition.pbir')
+    if os.path.exists(definition_file):
+        with open(definition_file, 'r', encoding='utf-8') as file:
+            content = json.load(file)
+            semantic_model_id = content.get('datasetReference', {}).get('byConnection', {}).get('pbiModelDatabaseName')
+            if semantic_model_id:
+                return semantic_model_id
+    return None
+
+def update_sm_connection_to_fuam_lakehouse(semantic_model_folder):
+    new_sm_db= run_fab_command(f"get /{trg_workspace_name}.Workspace/FUAM_Lakehouse.Lakehouse -q properties.sqlEndpointProperties.connectionString", capture_output = True, silently_continue=True)
+    new_lakehouse_sql_id= run_fab_command(f"get /{trg_workspace_name}.Workspace/FUAM_Lakehouse.Lakehouse -q properties.sqlEndpointProperties.id", capture_output = True, silently_continue=True)
+        
+    expressions_file = os.path.join(semantic_model_folder, 'definition', 'expressions.tmdl')
+    if os.path.exists(expressions_file):
+        with open(expressions_file, 'r', encoding='utf-8') as file:
+            content = file.read()
+            match = re.search(r'Sql\.Database', content)
+            if match:
+                old_sm_db, old_lakehouse_sql_id = match.group(1), match.group(2)
+                content = content.replace(old_sm_db, new_sm_db).replace(old_lakehouse_sql_id, new_lakehouse_sql_id)
+                with open(expressions_file, 'w', encoding='utf-8') as file:
+                    file.write(content)
+
+
+def update_report_definition( path): 
+    semantic_model_id = get_semantic_model_id(path)
+    definition_path = os.path.join(path, "definition.pbir")
+   
+    with open(definition_path, "r", encoding="utf8") as file:
+        report_definition = json.load(file)
+
+    report_definition["datasetReference"]["byPath"] = None
+
+    by_connection_obj = {
+            "connectionString": None,
+            "pbiServiceModelId": None,
+            "pbiModelVirtualServerName": "sobe_wowvirtualserver",
+            "pbiModelDatabaseName": semantic_model_id,
+            "name": "EntityDataSource",
+            "connectionType": "pbiServiceXmlaStyleLive",
+        }
+
+    report_definition["datasetReference"]["byConnection"] = by_connection_obj
+
+    with open(definition_path, "w") as file:
+            json.dump(report_definition, file, indent=4)
 # -------------------------------
 # Workspace deployment
 # -------------------------------
@@ -698,6 +749,19 @@ def deploy_item(workspace_name,name, mapping_table, environment_name, tasks, lak
 
         mapping_type='SQLDatabase'
         return server, database_name
+    elif "SemanticModel" in name:
+        print(f"Replacing connections guid in {workspace_name}: {name}")
+        connection_list=get_existing_connections_by_id()
+        replace_ids_and_mark_inactive(tmp_path, mapping_table, environment_name, connection_list)
+        result = run_fab_command(f"import / {workspace_name}.Workspace/{name} -i {tmp_path} -f",capture_output=True, silently_continue=True)
+        new_id = get_item_id(workspace_name, name, 'id')
+        server = get_item_id(workspace_name, name, 'properties.serverFqdn')
+        database_name = get_item_id(workspace_name, name, 'properties.databaseName')
+        assign_item_to_folder(workspace_name=workspace_name, item_id=new_id, folder_name='SemanticModel')
+        mapping_type='SemanticModel'
+  
+        
+        
     if 'result' in locals() and result is not None:
         print(result)
     else:
