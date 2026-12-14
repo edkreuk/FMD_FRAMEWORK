@@ -2,7 +2,9 @@
   "$schema": "https://raw.githubusercontent.com/microsoft/powerbi-desktop-samples/main/Report%20Theme%20JSON%20Schema/reportThemeSchema-2.160.json",
   "name": "FmdDataQuality-1e4b7c98.json",
   "dataColors": [
-    "#005A9E",
+    "#0F766E",
+    "#0B2A4A",
+    "#0B1F3A",
     "#107C41",
     "#8A5700",
     "#6B3FA0",
@@ -12,30 +14,30 @@
   "good": "#107C41",
   "neutral": "#8A5700",
   "bad": "#B42318",
-  "maximum": "#118DFF",
-  "center": "#D9B300",
-  "minimum": "#DEEFFF",
+  "maximum": "#0F766E",
+  "center": "#38BDF8",
+  "minimum": "#A7F3D0",
   "null": "#FF7F48",
   "textClasses": {
     "callout": {
       "fontSize": 28,
       "fontFace": "Segoe UI",
-      "color": "#172B4D"
+      "color": "#0B1F3A"
     },
     "title": {
       "fontSize": 14,
       "fontFace": "Segoe UI",
-      "color": "#172B4D"
+      "color": "#0B1F3A"
     },
     "header": {
       "fontSize": 12,
       "fontFace": "Segoe UI Semibold",
-      "color": "#172B4D"
+      "color": "#0B1F3A"
     },
     "label": {
       "fontSize": 12,
       "fontFace": "Segoe UI",
-      "color": "#172B4D"
+      "color": "#0B1F3A"
     }
   },
   "visualStyles": {
@@ -532,7 +534,7 @@
       }
     }
   },
-  "foreground": "#172B4D",
+  "foreground": "#0B1F3A",
   "background": "#FFFFFF",
-  "tableAccent": "#005A9E"
+  "tableAccent": "#0F766E"
 }

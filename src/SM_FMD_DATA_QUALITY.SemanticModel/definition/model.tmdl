@@ -14,6 +14,3 @@ ref table Rule
 ref table 'Quality Evaluations'
 ref table 'Rule Coverage'
 ref table Date
-
-ref expression SqlServer
-ref expression SqlDatabase
