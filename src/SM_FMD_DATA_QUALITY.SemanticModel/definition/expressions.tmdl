@@ -1,9 +1,7 @@
+/// Fabric SQL database server (replaced at deployment).
+expression SqlServer = "FMD_SQL_SERVER_PLACEHOLDER" meta [IsParameterQuery=true, Type="Text", IsParameterQueryRequired=true]
+	lineageTag: 2d705816-c621-4538-a10b-593081a3f7c3
 
-expression DatabaseQuery =
-		let
-		    database = Sql.Database("nl7yhqnbrscude3yv6mas6bxpq-tndhi54vbs4urpccunwiydulzi.datawarehouse.fabric.microsoft.com,1433", "075e5656-613d-41f4-89ed-63f6837c0ff6")
-		in
-		    database
+/// Fabric SQL database name (replaced at deployment).
+expression SqlDatabase = "FMD_SQL_DATABASE_PLACEHOLDER" meta [IsParameterQuery=true, Type="Text", IsParameterQueryRequired=true]
 	lineageTag: b718840f-debc-4606-ad02-cc8d72bebcf2
-
-	annotation PBI_IncludeFutureArtifacts = False
