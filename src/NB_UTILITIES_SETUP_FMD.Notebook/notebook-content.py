@@ -909,5 +909,3 @@ def create_or_get_fmd_connection(connection_name,connection_role, type):
 # META   "language": "python",
 # META   "language_group": "jupyter_python"
 # META }
-
-# CELL ********************
