@@ -598,14 +598,22 @@ def get_semantic_model_id(report_folder):
                 return semantic_model_id
     return None
 
-def update_report_definition( tmp_path): 
-    semantic_model_id = get_semantic_model_id(tmp_path)
+def update_report_definition(tmp_path, workspace_name=None):
     definition_path = os.path.join(tmp_path, "definition.pbir")
-   
+
     with open(definition_path, "r", encoding="utf8") as file:
         report_definition = json.load(file)
 
-    report_definition["datasetReference"]["byPath"] = None
+    dataset_reference = report_definition.setdefault("datasetReference", {})
+    semantic_model_id = get_semantic_model_id(tmp_path)
+
+    # byPath references (../<Name>.SemanticModel) are resolved to the deployed model's item ID.
+    by_path = dataset_reference.pop("byPath", None)
+    if by_path and by_path.get("path") and workspace_name:
+        model_name = os.path.basename(by_path["path"].rstrip("/\\"))
+        semantic_model_id = get_item_id(workspace_name, model_name, 'id')
+    if not semantic_model_id:
+        raise RuntimeError("Cannot bind report: deployed semantic model ID not found. Deploy the semantic model first.")
 
     by_connection_obj = {
             "connectionString": None,
@@ -616,9 +624,9 @@ def update_report_definition( tmp_path):
             "connectionType": "pbiServiceXmlaStyleLive",
         }
 
-    report_definition["datasetReference"]["byConnection"] = by_connection_obj
+    dataset_reference["byConnection"] = by_connection_obj
 
-    with open(definition_path, "w") as file:
+    with open(definition_path, "w", encoding="utf8") as file:
             json.dump(report_definition, file, indent=4)
 
 # -------------------------------
@@ -741,6 +749,19 @@ def deploy_item(workspace_name,name, mapping_table, environment_name, tasks, lak
         print(f"Replacing connections guid in {workspace_name}: {name}")
         connection_list=get_existing_connections_by_id()
         replace_ids_and_mark_inactive(tmp_path, mapping_table, environment_name, connection_list)
+        sql_server = variable_parameters.get("fmd_fabric_db_connection")
+        sql_database = variable_parameters.get("fmd_fabric_db_name")
+        if not sql_server or not sql_database:
+            raise RuntimeError("Cannot deploy semantic model: SQL database server/name unknown. Deploy the SQL database first.")
+        for root, _, files in os.walk(tmp_path):
+            for file_name in files:
+                if file_name.endswith('.tmdl'):
+                    file_path = os.path.join(root, file_name)
+                    with open(file_path, 'r', encoding='utf-8') as file:
+                        content = file.read()
+                    content = content.replace("FMD_SQL_SERVER_PLACEHOLDER", sql_server).replace("FMD_SQL_DATABASE_PLACEHOLDER", sql_database)
+                    with open(file_path, 'w', encoding='utf-8') as file:
+                        file.write(content)
         result = run_fab_command(f"import / {workspace_name}.Workspace/{name} -i {tmp_path} -f",capture_output=True, silently_continue=True)
         new_id = get_item_id(workspace_name, name, 'id')
         server = get_item_id(workspace_name, name, 'properties.serverFqdn')
@@ -751,7 +772,7 @@ def deploy_item(workspace_name,name, mapping_table, environment_name, tasks, lak
     elif "Report" in name:
         print(f"Replacing connections guid in {workspace_name}: {name}")
         connection_list=get_existing_connections_by_id()
-        update_report_definition( tmp_path )
+        update_report_definition(tmp_path, workspace_name)
         result = run_fab_command(f"import / {workspace_name}.Workspace/{name} -i {tmp_path} -f",capture_output=True, silently_continue=True)
         new_id = get_item_id(workspace_name, name, 'id')
 
