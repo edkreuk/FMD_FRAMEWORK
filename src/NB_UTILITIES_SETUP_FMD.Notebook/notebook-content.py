@@ -545,55 +545,6 @@ def assign_item_to_folder(workspace_name, item_id, folder_name):
         print(f"✅ Folder {folder_name} assigned to item in '{workspace_name}'")
     except Exception as e:
         print(f"❌ Failed to assign folder: {e}")
-
-def get_semantic_model_id(report_folder):
-    definition_file = os.path.join(report_folder, 'definition.pbir')
-    if os.path.exists(definition_file):
-        with open(definition_file, 'r', encoding='utf-8') as file:
-            content = json.load(file)
-            semantic_model_id = content.get('datasetReference', {}).get('byConnection', {}).get('pbiModelDatabaseName')
-            if semantic_model_id:
-                return semantic_model_id
-    return None
-
-def update_sm_connection_to_fuam_lakehouse(semantic_model_folder):
-    new_sm_db= run_fab_command(f"get /{trg_workspace_name}.Workspace/FUAM_Lakehouse.Lakehouse -q properties.sqlEndpointProperties.connectionString", capture_output = True, silently_continue=True)
-    new_lakehouse_sql_id= run_fab_command(f"get /{trg_workspace_name}.Workspace/FUAM_Lakehouse.Lakehouse -q properties.sqlEndpointProperties.id", capture_output = True, silently_continue=True)
-        
-    expressions_file = os.path.join(semantic_model_folder, 'definition', 'expressions.tmdl')
-    if os.path.exists(expressions_file):
-        with open(expressions_file, 'r', encoding='utf-8') as file:
-            content = file.read()
-            match = re.search(r'Sql\.Database', content)
-            if match:
-                old_sm_db, old_lakehouse_sql_id = match.group(1), match.group(2)
-                content = content.replace(old_sm_db, new_sm_db).replace(old_lakehouse_sql_id, new_lakehouse_sql_id)
-                with open(expressions_file, 'w', encoding='utf-8') as file:
-                    file.write(content)
-
-
-def update_report_definition( path): 
-    semantic_model_id = get_semantic_model_id(path)
-    definition_path = os.path.join(path, "definition.pbir")
-   
-    with open(definition_path, "r", encoding="utf8") as file:
-        report_definition = json.load(file)
-
-    report_definition["datasetReference"]["byPath"] = None
-
-    by_connection_obj = {
-            "connectionString": None,
-            "pbiServiceModelId": None,
-            "pbiModelVirtualServerName": "sobe_wowvirtualserver",
-            "pbiModelDatabaseName": semantic_model_id,
-            "name": "EntityDataSource",
-            "connectionType": "pbiServiceXmlaStyleLive",
-        }
-
-    report_definition["datasetReference"]["byConnection"] = by_connection_obj
-
-    with open(definition_path, "w") as file:
-            json.dump(report_definition, file, indent=4)
 # -------------------------------
 # Workspace deployment
 # -------------------------------
@@ -633,6 +584,42 @@ def deploy_workspaces(domain_name,workspace, workspace_name, environment_name, o
         assign_fabric_domain(domain_name, workspace_name) 
 
     tasks.append({"task_name": f"Create or Update workspace {workspace_name}","task_duration": int(time() - start),"status": "success" })
+
+# -------------------------------
+# Semantic Model and reporting
+# -------------------------------
+def get_semantic_model_id(report_folder):
+    definition_file = os.path.join(report_folder, 'definition.pbir')
+    if os.path.exists(definition_file):
+        with open(definition_file, 'r', encoding='utf-8') as file:
+            content = json.load(file)
+            semantic_model_id = content.get('datasetReference', {}).get('byConnection', {}).get('pbiModelDatabaseName')
+            if semantic_model_id:
+                return semantic_model_id
+    return None
+
+def update_report_definition( tmp_path): 
+    semantic_model_id = get_semantic_model_id(tmp_path)
+    definition_path = os.path.join(tmp_path, "definition.pbir")
+   
+    with open(definition_path, "r", encoding="utf8") as file:
+        report_definition = json.load(file)
+
+    report_definition["datasetReference"]["byPath"] = None
+
+    by_connection_obj = {
+            "connectionString": None,
+            "pbiServiceModelId": None,
+            "pbiModelVirtualServerName": "sobe_wowvirtualserver",
+            "pbiModelDatabaseName": semantic_model_id,
+            "name": "EntityDataSource",
+            "connectionType": "pbiServiceXmlaStyleLive",
+        }
+
+    report_definition["datasetReference"]["byConnection"] = by_connection_obj
+
+    with open(definition_path, "w") as file:
+            json.dump(report_definition, file, indent=4)
 
 # -------------------------------
 # Item deployment
@@ -749,6 +736,7 @@ def deploy_item(workspace_name,name, mapping_table, environment_name, tasks, lak
 
         mapping_type='SQLDatabase'
         return server, database_name
+    
     elif "SemanticModel" in name:
         print(f"Replacing connections guid in {workspace_name}: {name}")
         connection_list=get_existing_connections_by_id()
@@ -759,8 +747,17 @@ def deploy_item(workspace_name,name, mapping_table, environment_name, tasks, lak
         database_name = get_item_id(workspace_name, name, 'properties.databaseName')
         assign_item_to_folder(workspace_name=workspace_name, item_id=new_id, folder_name='SemanticModel')
         mapping_type='SemanticModel'
-  
-        
+
+    elif "Report" in name:
+        print(f"Replacing connections guid in {workspace_name}: {name}")
+        connection_list=get_existing_connections_by_id()
+        update_report_definition( tmp_path )
+        result = run_fab_command(f"import / {workspace_name}.Workspace/{name} -i {tmp_path} -f",capture_output=True, silently_continue=True)
+        new_id = get_item_id(workspace_name, name, 'id')
+
+        assign_item_to_folder(workspace_name=workspace_name, item_id=new_id, folder_name='Report')
+        mapping_type='Report'
+      
         
     if 'result' in locals() and result is not None:
         print(result)
@@ -914,541 +911,3 @@ def create_or_get_fmd_connection(connection_name,connection_role, type):
 # META }
 
 # CELL ********************
-
-# -------------------------------
-# Data quality reporting deployment
-# -------------------------------
-
-class _DataQualityFabricClient:
-    """Bounded Fabric requests using the setup notebook's authenticated identity."""
-
-    def __init__(self, timeout_seconds=900):
-        import time as clock
-        self.clock = clock
-        self.timeout_seconds = timeout_seconds
-
-    def _url(self, path):
-        from urllib.parse import urljoin, urlsplit
-        url = urljoin("https://api.fabric.microsoft.com/v1/", path)
-        parsed = urlsplit(url)
-        # Fabric can return regional Power BI LRO locations; poll the same
-        # operation through the public Fabric endpoint, never forward its token.
-        if (parsed.scheme == "https"
-                and re.fullmatch(r"wabi-[a-z0-9-]+-redirect\.analysis\.windows\.net", parsed.netloc)
-                and re.fullmatch(
-                    r"/v1/operations/[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-"
-                    r"[0-9a-fA-F]{4}-[0-9a-fA-F]{12}(?:/result)?", parsed.path)
-                and not parsed.query and not parsed.fragment):
-            return "https://api.fabric.microsoft.com" + parsed.path
-        if (parsed.scheme != "https" or parsed.netloc != "api.fabric.microsoft.com"
-                or not parsed.path.startswith("/v1/")):
-            raise RuntimeError(f"Refusing Fabric continuation/operation URL: {url}")
-        return url
-
-    def _remaining(self, deadline):
-        remaining = deadline - self.clock.monotonic()
-        if remaining <= 0:
-            raise TimeoutError(
-                "Data quality Fabric operation timed out. Check the operation and workspace "
-                "items before rerunning; existing items will be updated, never recreated.")
-        return remaining
-
-    def _wait(self, response, deadline):
-        from datetime import datetime, timezone
-        from email.utils import parsedate_to_datetime
-        retry = response.headers.get("Retry-After", "2")
-        try:
-            delay = max(0, float(retry))
-        except ValueError:
-            delay = max(0, (parsedate_to_datetime(retry) - datetime.now(timezone.utc)).total_seconds())
-        remaining = self._remaining(deadline)
-        self.clock.sleep(min(delay, remaining))
-        self._remaining(deadline)
-
-    def _send(self, method, path, payload, skill, deadline):
-        url = self._url(path)
-        while True:
-            try:
-                response = requests.request(
-                    method, url, json=payload,
-                    headers={
-                        "Authorization": "Bearer " + notebookutils.credentials.getToken("pbi"),
-                        "Content-Type": "application/json",
-                        "x-ms-fabric-skill": skill,
-                    },
-                    timeout=min(120, self._remaining(deadline)),
-                    allow_redirects=False)
-            except requests.RequestException as exc:
-                raise RuntimeError(
-                    f"Fabric {method} {url} failed. Check operation/workspace state before "
-                    "rerunning; do not delete/recreate items to recover.") from exc
-            if response.status_code == 429:
-                self._wait(response, deadline)
-                continue
-            if not 200 <= response.status_code < 300:
-                raise RuntimeError(
-                    f"Fabric {method} {url}: HTTP {response.status_code}: {response.text}. "
-                    "Check capacity/license, workspace Contributor and item write permissions; "
-                    "binding also requires model ownership, connection Use permission and "
-                    "valid existing SQL credentials. No rights or credentials were changed.")
-            self._remaining(deadline)
-            return response
-
-    @staticmethod
-    def _body(response):
-        return response.json() if response.content else {}
-
-    def call(self, method, path, payload=None, skill="semantic-model-authoring",
-             result_required=False):
-        deadline = self.clock.monotonic() + self.timeout_seconds
-        response = self._send(method, path, payload, skill, deadline)
-        if response.status_code != 202:
-            return self._body(response)
-        operation = response.headers.get("Location")
-        if not operation:
-            operation_id = response.headers.get("x-ms-operation-id")
-            if not operation_id:
-                raise RuntimeError(f"Fabric accepted {path} without an operation ID/Location; inspect workspace before rerunning.")
-            operation = f"operations/{operation_id}"
-        operation = self._url(operation)
-        while True:
-            self._wait(response, deadline)
-            response = self._send("GET", operation, None, skill, deadline)
-            state = self._body(response)
-            status = state.get("status")
-            if status == "Succeeded":
-                if not result_required:
-                    return state
-                result_url = response.headers.get("Location") or operation.rstrip("/") + "/result"
-                result = self._send("GET", result_url, None, skill, deadline)
-                if result.status_code == 202:
-                    raise RuntimeError(f"Fabric operation {operation} succeeded but its result is not ready; inspect before rerunning.")
-                return self._body(result)
-            if status not in ("NotStarted", "Running"):
-                raise RuntimeError(
-                    f"Fabric operation {operation} ended with {status!r}: {json.dumps(state)}. "
-                    "Resolve the service error and rerun; no items were deleted.")
-
-    def list_all(self, path, skill="semantic-model-authoring"):
-        from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
-        rows, seen = [], set()
-        page = path
-        while page:
-            url = self._url(page)
-            if url in seen:
-                raise RuntimeError(f"Repeated Fabric continuation page: {url}")
-            seen.add(url)
-            body = self.call("GET", url, skill=skill)
-            rows.extend(body["value"])
-            page = body.get("continuationUri")
-            if not page and body.get("continuationToken"):
-                parsed = urlsplit(self._url(path))
-                query = dict(parse_qsl(parsed.query))
-                query["continuationToken"] = body["continuationToken"]
-                page = urlunsplit(parsed._replace(query=urlencode(query)))
-        return rows
-
-
-def _dq_definition(source_archive, folder, server=None, database=None, model_id=None):
-    """Build API definition parts in memory; never modify the repository/archive."""
-    from zipfile import ZipFile
-    parts = []
-    prefix = f"src/{folder}/"
-    substitutions = {
-        "FMD_SQL_SERVER_PLACEHOLDER": server,
-        "FMD_SQL_DATABASE_PLACEHOLDER": database,
-    }
-    found = set()
-
-    def m_content(value):
-        return (value.replace("#", "#(#)").replace('"', '""')
-                .replace("\r", "#(cr)").replace("\n", "#(lf)").replace("\t", "#(tab)"))
-
-    with ZipFile(source_archive) as archive:
-        for name in sorted(archive.namelist()):
-            if not name.startswith(prefix) or name.endswith("/"):
-                continue
-            path = name[len(prefix):]
-            if any(part.startswith(".") or part == ".." for part in path.split("/")):
-                continue
-            if model_id is None:
-                include = (path in ("definition.pbism", "diagramLayout.json")
-                           or (path.startswith("definition/") and path.endswith(".tmdl"))
-                           or path.startswith("Copilot/"))
-            else:
-                include = (path == "definition.pbir" or path.startswith(("definition/", "StaticResources/"))
-                           or path in ("report.json", "semanticModelDiagramLayout.json"))
-            if not include:
-                continue
-            content = archive.read(name)
-            if path.endswith(".tmdl"):
-                text = content.decode("utf-8-sig")
-
-                def replace_parameter(match):
-                    token = match.group()
-                    value = substitutions[token]
-                    if not isinstance(value, str) or not value.strip():
-                        raise ValueError(f"Missing provisioned SQL value for {token}")
-                    found.add(token)
-                    return m_content(value)
-
-                text = re.sub("|".join(map(re.escape, substitutions)), replace_parameter, text)
-                content = text.encode("utf-8")
-            if path == "definition.pbir":
-                pbir = json.loads(content)
-                pbir["datasetReference"] = {
-                    "byConnection": {"connectionString": f"semanticmodelid={model_id}"}
-                }
-                content = json.dumps(pbir).encode("utf-8")
-            parts.append({
-                "path": path, "payload": base64.b64encode(content).decode("ascii"),
-                "payloadType": "InlineBase64",
-            })
-    paths = {part["path"] for part in parts}
-    required = "definition.pbir" if model_id is not None else "definition.pbism"
-    if required not in paths or not any(path.startswith("definition/") for path in paths):
-        raise RuntimeError(f"Incomplete data quality artifact {folder} in source archive; include {required} and definition files.")
-    if model_id is None and found != set(substitutions):
-        raise RuntimeError(f"{folder} must contain both approved SQL parameter placeholders.")
-    return {"parts": parts}
-
-
-def _dq_exact_item(items, item_type, name, required=False):
-    matches = [item for item in items
-               if item.get("type") == item_type and item.get("displayName") == name]
-    if len(matches) > 1 or (required and not matches):
-        raise RuntimeError(f"Expected exactly one {item_type} named {name!r}; found {len(matches)}. Resolve the intended item without deleting unrelated content.")
-    return matches[0] if matches else None
-
-
-def _dq_publish(client, workspace_id, existing, item_type, name, definition):
-    collection = "semanticModels" if item_type == "SemanticModel" else "reports"
-    skill = "semantic-model-authoring" if item_type == "SemanticModel" else "powerbi-report-cli"
-    path = f"workspaces/{workspace_id}/{collection}"
-    if existing:
-        item_id = existing["id"]
-        client.call("POST", f"{path}/{item_id}/updateDefinition",
-                    {"definition": definition}, skill=skill)
-    else:
-        item = client.call("POST", path, {"displayName": name, "definition": definition},
-                           skill=skill, result_required=True)
-        item_id = item.get("id")
-        if not item_id:
-            raise RuntimeError(f"Fabric did not return the created {item_type} ID. Inspect workspace before rerunning.")
-    item = client.call("GET", f"workspaces/{workspace_id}/items/{item_id}", skill=skill)
-    if (item.get("id") != item_id or item.get("displayName") != name
-            or item.get("type") != item_type or item.get("workspaceId") != workspace_id):
-        raise RuntimeError(f"Published {item_type} identity/workspace mismatch: {item}")
-    return item_id
-
-
-def deploy_data_quality_reporting_items(workspace_name, workspace_id, sql_item_name,
-                                       server, database, source_archive, tasks,
-                                       timeout_seconds=900):
-    """Publish in CONFIG using the provisioned SQL server/database and actual model ID."""
-    client = _DataQualityFabricClient(timeout_seconds)
-    start = client.clock.monotonic()
-    task = {"task_name": "Deploy FMD Data Quality reporting", "status": "running"}
-    tasks.append(task)
-    try:
-        if not all(isinstance(value, str) and value.strip() for value in (server, database)):
-            raise ValueError("SQL provisioning must return its actual serverFqdn and databaseName; do not use the DatabaseName display-name alias.")
-        if not workspace_id:
-            workspaces = client.list_all("workspaces")
-            matches = [item for item in workspaces if item.get("displayName") == workspace_name]
-            if len(matches) != 1:
-                raise RuntimeError(f"Expected one configuration workspace {workspace_name!r}; found {len(matches)}.")
-            workspace_id = matches[0]["id"]
-        workspace = client.call("GET", f"workspaces/{workspace_id}")
-        if workspace.get("displayName") != workspace_name:
-            raise RuntimeError("Configuration workspace ID/name mismatch; check setup workspace configuration.")
-        items = client.list_all(f"workspaces/{workspace_id}/items")
-        _dq_exact_item(items, "SQLDatabase", sql_item_name, required=True)
-        model = _dq_exact_item(items, "SemanticModel", "SM_FMD_DATA_QUALITY")
-        report = _dq_exact_item(items, "Report", "FMD Data Quality")
-        model_definition = _dq_definition(
-            source_archive, "SM_FMD_DATA_QUALITY.SemanticModel", server, database)
-        # Validate both artifacts before changing either service item.
-        _dq_definition(source_archive, "RPT_FMD_DATA_QUALITY.Report", model_id="preflight")
-        model_id = _dq_publish(client, workspace_id, model, "SemanticModel",
-                               "SM_FMD_DATA_QUALITY", model_definition)
-        task["semantic_model_id"] = model_id
-        report_definition = _dq_definition(
-            source_archive, "RPT_FMD_DATA_QUALITY.Report", model_id=model_id)
-        report_id = _dq_publish(client, workspace_id, report, "Report",
-                                "FMD Data Quality", report_definition)
-        task["report_id"] = report_id
-        persisted = client.call(
-            "POST", f"workspaces/{workspace_id}/reports/{report_id}/getDefinition",
-            skill="powerbi-report-cli", result_required=True)
-        pbir_parts = [part for part in persisted.get("definition", {}).get("parts", [])
-                      if part["path"] == "definition.pbir"]
-        if len(pbir_parts) != 1:
-            raise RuntimeError("Cannot verify deployed report model binding: definition.pbir missing.")
-        pbir = json.loads(base64.b64decode(pbir_parts[0]["payload"]))
-        reference = pbir.get("datasetReference", {})
-        binding = reference.get("byConnection") or {}
-        connection_string = binding.get("connectionString") or ""
-        model_ids = re.findall(r"(?:semanticmodelid|initial catalog)\s*=\s*([^;]+)", connection_string, re.I)
-        if binding.get("pbiServiceModelId"):
-            model_ids.append(binding["pbiServiceModelId"])
-        if "byPath" in reference or not model_ids or any(value != model_id for value in model_ids):
-            raise RuntimeError(f"Report {report_id} did not retain its binding to semantic model {model_id}; inspect report settings and rerun.")
-        task.update(status="success", workspace_id=workspace_id)
-        print(f"Deployed FMD Data Quality: model {model_id}, report {report_id}. "
-              "SQL server/database configured; credentials and runtime DAX/data validation "
-              "must be checked in Fabric.")
-        return {"semantic_model_id": model_id, "report_id": report_id, "workspace_id": workspace_id}
-    except Exception as exc:
-        task.update(status="failed", error=str(exc))
-        print(f"Data quality reporting deployment failed: {exc}")
-        raise
-    finally:
-        task["task_duration"] = int(client.clock.monotonic() - start)
-
-# METADATA ********************
-
-# META {
-# META   "language": "python",
-# META   "language_group": "jupyter_python"
-# META }
-
-# CELL ********************
-
-# -------------------------------
-# Workspace Handling for Cluster Request
-# -------------------------------
-
-FABRIC_API_BASE_URL = "https://api.fabric.microsoft.com/v1/"
-
-def invoke_fabric_api_request(method, path, payload=None):
-    """Call the Fabric public REST API with a path relative to /v1/.
-
-    invoke_fabric_request() polls long running operations through this helper, but
-    it was referenced without ever being defined, so reaching the 202 branch raised
-    NameError: name 'invoke_fabric_api_request' is not defined.
-
-    Deliberately does not handle 202 itself, so that it cannot recurse into the
-    poller that calls it.
-    """
-    headers = {
-        "Authorization": "Bearer " + notebookutils.credentials.getToken("pbi"),
-        "Content-Type": "application/json"
-    }
-    return requests.request(method,
-                            FABRIC_API_BASE_URL + path.lstrip("/"),
-                            headers=headers,
-                            json=payload,
-                            timeout=240)
-
-def invoke_fabric_request(method, url, payload=None):
-    
-    headers = {
-        "Authorization": "Bearer " + notebookutils.credentials.getToken("pbi"),
-        "Content-Type": "application/json"
-    }
-
-    try:
-        session = requests.Session()
-        retries = Retry(total=3, backoff_factor=5, status_forcelist=[502, 503, 504])
-        adapter = HTTPAdapter(max_retries=retries)
-        session.mount('http://', adapter)
-        session.mount('https://', adapter)
-
-        response = session.request(method, url, headers=headers, json=payload, timeout=240)      
-        if (response.status_code == 202):
-            operation_id = response.headers.get('x-ms-operation-id')
-            
-            # Poll the operation status until it's done - sleep 2 seconds between polls
-            while True:
-                operation_state_response = invoke_fabric_api_request("get", f"operations/{operation_id}")
-                operation_state = operation_state_response.json().get("status")
-
-                if operation_state in ["NotStarted", "Running"]:
-                    time.sleep(2)
-                elif operation_state == "Succeeded":
-                    response = invoke_fabric_api_request("get", f"operations/{operation_id}/result")
-                    break
-                else:
-                    break
-        
-        return response
-
-    except requests.RequestException as ex:
-        print(ex)
-
-def get_workspace_metadata(workspace_id):
-    response = invoke_fabric_request("get", f"{cluster_base_url}metadata/folders/{workspace_id}")
-    response.raise_for_status()
-    return response.json()
-
-def set_workspace_icon(workspace_id, base64_png):
-    icon=None
-    if base64_png == "":
-        icon = ""
-    elif base64_png:
-        icon = f"data:image/png;base64,{base64_png}"
-
-    if icon is not None:
-        payload = { "icon": icon }
-        try:
-            response = invoke_fabric_request("put", f"{cluster_base_url}metadata/folders/{workspace_id}", payload)
-            response.raise_for_status()
-            return response.json()
-        except Exception as e:
-            print(f"Could not set icon on workspace id {workspace_id}: {e}. Ensure that the user is admin on workspace.")
-            return None
-# -------------------------------
-# FMD specific Icon functions
-# Inspiration and the code is coming from Peer, who wrote a blog post about this (https://peerinsights.hashnode.dev/automating-fabric-maintaining-workspace-icon-images) 
-# -------------------------------
-icon_display_size = "24"
-default_icon = f"<img height='{icon_display_size}' src='https://content.powerapps.com/resource/powerbiwfe/images/artifact-colored-icons.663f961f5a92d994a109.svg#c_group_workspace_24' />"
-
-def convert_svg_base64_to_png_base64(base64_svg):
-    svg_data = base64.b64decode(base64_svg)
-    png_bytes = cairosvg.svg2png(bytestring=svg_data)
-    base64_png = base64.b64encode(png_bytes).decode()
-    return base64_png
-
-
-def fill_svg(base64_svg, fill_color):
-    try:
-        svg_data = base64.b64decode(base64_svg).decode('utf-8')
-        modified_svg = re.sub(r'fill="[^"]+"', f'fill="{fill_color}"', svg_data)
-        return base64.b64encode(modified_svg.encode('utf-8')).decode('utf-8')
-    except Exception as e:
-        print(f"Failed colorfill of image: {e}. Skipping")
-
-def display_workspace_icons(workspaces):
-    html = "<table width='100%'>"
-    html += "<th style='text-align:left'>Workspace name</th><th style='text-align:left'>Workspace ID</th><th style='text-align:left; width:100px'>Old icon</th><th style='text-align:left; width:100px'>New icon</th>"
-    for workspace in workspaces:
-        html += f"<tr><th style='text-align:left'>{workspace.get('displayName')}</td>"
-        html += f"<td style='text-align:left'>{workspace.get('id')}</td>"
-        iconUrl = get_workspace_metadata(workspace.get('id')).get('iconUrl')
-        existing_icon = f"<img height='{icon_display_size}' src='{cluster_base_url}{iconUrl}'/>" if iconUrl is not None else default_icon
-        html += f"<td style='text-align:left'>{existing_icon}</td>"
-        new_icon = workspace.get('icon_base64img')
-        if workspace.get('icon_base64img',"") == "":
-            new_icon = default_icon
-        else:
-            new_icon = f"<img height='{icon_display_size}' src='data:image/png;base64,{new_icon}' />" if new_icon is not None else existing_icon
-        html += f"<td style='text-align:left'>{new_icon}</td></tr>"
-    
-    displayHTML(html)   
-
-def add_letter_to_base64_png(base64_png, letter, font_size=20, text_color="black", bold=False):
-    image_data = base64.b64decode(base64_png)
-    image = Image.open(io.BytesIO(image_data))
-
-    draw = ImageDraw.Draw(image)
-    
-    try:
-        font = ImageFont.truetype("arial.ttf", font_size)
-    except IOError:
-        font = ImageFont.truetype("DejaVuSans-Bold.ttf", font_size)
-        
-    padding = 0
-    text_bbox = draw.textbbox((0, 0), letter, font=font)  # Get bounding box
-    text_width = text_bbox[2] - text_bbox[0]
-    text_height = text_bbox[3] - text_bbox[1]
-    
-    text_x = image.width - text_width - padding
-    text_y = padding
-
-    if bold:
-        for offset in [(0, 0), (1, 0), (0, 1), (1, 1)]:
-            draw.text((text_x + offset[0], text_y + offset[1]), letter, font=font, fill=text_color)
-    else:
-        draw.text((text_x, text_y), letter, font=font, fill=text_color)
-
-    output_buffer = io.BytesIO()
-    image.save(output_buffer, format="PNG")
-    new_base64_png = base64.b64encode(output_buffer.getvalue()).decode("utf-8")
-
-    return new_base64_png
-
-# METADATA ********************
-
-# META {
-# META   "language": "python",
-# META   "language_group": "jupyter_python"
-# META }
-
-# CELL ********************
-
-# -------------------------------
-# Demo data
-# -------------------------------
-
-def create_demo_data_table(code_workspace_name, data_workspace_name,
-                           lakehouse_schema_enabled, branch,
-                           repo_owner, repo_name, timeout_seconds=1200):
-    """Run NB_FMD_LOAD_DEMO_DATA so the demo entity has a table to point at.
-
-    load_demo_data registers [in].[customer] in LandingzoneEntity, BronzeLayerEntity
-    and SilverLayerEntity, but nothing creates the table itself, so a fresh deployment
-    loads nothing and reports success.
-
-    This notebook cannot do it: it is a pure Python notebook with no Spark session, and
-    it downloads only src/ and config/, not demodata/. NB_FMD_LOAD_DEMO_DATA has Spark,
-    so run it once, here, on the REST API the setup already uses.
-    """
-    start = time()
-    code_workspace_id = get_workspace_id_by_name(code_workspace_name)
-    data_workspace_id = get_workspace_id_by_name(data_workspace_name)
-    notebook_id  = get_item_id(code_workspace_name, 'NB_FMD_LOAD_DEMO_DATA.Notebook', 'id')
-    lakehouse_id = get_item_id(data_workspace_name, 'LH_DATA_LANDINGZONE.Lakehouse', 'id')
-
-    if not notebook_id or not lakehouse_id:
-        print("❌ Demo data: NB_FMD_LOAD_DEMO_DATA or LH_DATA_LANDINGZONE not found, skipping")
-        return
-
-    payload = {"executionData": {"parameters": {
-        "data_workspace_guid":        {"value": data_workspace_id, "type": "string"},
-        "landingzone_lakehouse_guid": {"value": lakehouse_id,      "type": "string"},
-        "lakehouse_schema_enabled":   {"value": bool(lakehouse_schema_enabled), "type": "bool"},
-        "repo_owner":                 {"value": repo_owner, "type": "string"},
-        "repo_name":                  {"value": repo_name,  "type": "string"},
-        "branch":                     {"value": branch,     "type": "string"},
-    }}}
-
-    print("Creating the demo table [in].[customer] in LH_DATA_LANDINGZONE")
-    response = invoke_fabric_api_request(
-        "POST",
-        f"workspaces/{code_workspace_id}/items/{notebook_id}/jobs/instances?jobType=RunNotebook",
-        payload)
-
-    location = (response.headers or {}).get("Location") if hasattr(response, "headers") else None
-    if not location:
-        print("❌ Demo data: the notebook run was not accepted")
-        return
-
-    job_url = location.split("/v1/", 1)[-1]
-    deadline = time() + timeout_seconds
-    while time() < deadline:
-        sleep(15)
-        status = invoke_fabric_api_request("GET", job_url).json().get("status")
-        if status in ("Completed", "Failed", "Cancelled", "Deduped"):
-            break
-    else:
-        status = "TimedOut"
-
-    if status == "Completed":
-        print("✅ Demo table [in].[customer] created")
-    else:
-        # Do not fail the deployment for the demo: the framework itself is fine.
-        print(f"❌ Demo data: NB_FMD_LOAD_DEMO_DATA finished as {status}. "
-              f"The framework deployed correctly; only the demo table is missing.")
-
-    tasks.append({"task_name": "Create demo data table",
-                  "task_duration": int(time() - start),
-                  "status": "success" if status == "Completed" else "failed"})
-
-# METADATA ********************
-
-# META {
-# META   "language": "python",
-# META   "language_group": "jupyter_python"
-# META }
