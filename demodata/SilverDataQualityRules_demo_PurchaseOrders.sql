@@ -1,13 +1,13 @@
 /*
-  Example Silver data quality rules for WideWorldImporters Purchasing.PurchaseOrders.
+  Example Silver data quality rules for WideWorldImporters Purchasing.demo_PurchaseOrders.
 
   Run against SQL_FMD_FRAMEWORK after registering the demo entity in NB_SETUP_FMD.
   Adjust @Schema / @Name to match the [integration].[SilverLayerEntity] row.
-  The companion Purchasing_PurchaseOrders.csv includes intentional issues to demonstrate
+  The companion demo_Purchasing_PurchaseOrders.csv includes intentional issues to demonstrate
   Quarantine and Warn results.
 */
 DECLARE @Schema NVARCHAR(100) = 'Purchasing';
-DECLARE @Name   NVARCHAR(200) = 'PurchaseOrders';
+DECLARE @Name   NVARCHAR(200) = 'demo_PurchaseOrders';
 
 DECLARE @SilverLayerEntityId INT = (
     SELECT [SilverLayerEntityId]

@@ -5,8 +5,8 @@ from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[1]
-CSV_PATH = ROOT / "demodata" / "Purchasing_PurchaseOrders.csv"
-RULES_PATH = ROOT / "demodata" / "SilverDataQualityRules_PurchaseOrders.sql"
+CSV_PATH = ROOT / "demodata" / "demo_Purchasing_PurchaseOrders.csv"
+RULES_PATH = ROOT / "demodata" / "SilverDataQualityRules_demo_PurchaseOrders.sql"
 SETUP_PATH = ROOT / "setup" / "NB_SETUP_FMD.ipynb"
 LOADER_PATH = ROOT / "src" / "NB_FMD_LOAD_DEMO_DATA.Notebook" / "notebook-content.py"
 
@@ -51,7 +51,7 @@ class PurchaseOrderDemoTests(unittest.TestCase):
 
     def test_rules_target_registered_entity_and_cover_demo_issues(self):
         self.assertIn("@Schema NVARCHAR(100) = 'Purchasing'", self.rules)
-        self.assertIn("@Name   NVARCHAR(200) = 'PurchaseOrders'", self.rules)
+        self.assertIn("@Name   NVARCHAR(200) = 'demo_PurchaseOrders'", self.rules)
         for rule_type in ("custom_expression", "unique", "range", "length",
                           "accepted_values", "row_count"):
             with self.subTest(rule_type=rule_type):
@@ -60,12 +60,12 @@ class PurchaseOrderDemoTests(unittest.TestCase):
         self.assertIn("ExpectedDeliveryDate >= OrderDate", self.rules)
 
     def test_setup_registers_entity_and_loader_writes_typed_lakehouse_table(self):
-        self.assertIn("SourceSchema = 'Purchasing' and SourceName = 'PurchaseOrders'",
+        self.assertIn("SourceSchema = 'Purchasing' and SourceName = 'demo_PurchaseOrders'",
                       self.setup_code)
         self.assertIn("@PrimaryKeys = 'PurchaseOrderID'", self.setup_code)
         self.assertIn("jobs/execute/instances?beta=false", self.setup_code)
         self.assertIn("'executionData': {'compute': 'Spark'}", self.setup_code)
-        self.assertIn("('Purchasing_PurchaseOrders.csv', 'Purchasing', 'PurchaseOrders')",
+        self.assertIn("('demo_Purchasing_PurchaseOrders.csv', 'Purchasing', 'demo_PurchaseOrders')",
                       self.loader)
         for cast_type in ("'int'", "'date'", "'timestamp'"):
             with self.subTest(cast_type=cast_type):

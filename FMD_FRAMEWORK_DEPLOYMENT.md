@@ -113,7 +113,7 @@ overwrite_variable_library = True         # By default the Library is overwritte
 
 Workspace icon assignment requires workspace Admin permissions. `NB_UTILITIES_SETUP_FMD` contains the metadata, icon preview, and image-conversion helpers used by both setup notebooks. Icon updates poll asynchronous operations for up to 20 minutes and raise failures instead of silently continuing.
 
-With `load_demo_data = True`, setup registers and creates the `in.customer` and WideWorldImporters `Purchasing.PurchaseOrders` demo tables. The purchase-order sample includes intentional bad records; run `demodata/SilverDataQualityRules_PurchaseOrders.sql` against `SQL_FMD_FRAMEWORK` to register rules that demonstrate quarantine and warning results. See `demodata/Purchasing_PurchaseOrders.csv` for the sample rows.
+With `load_demo_data = True`, setup registers and creates the `in.customer` and WideWorldImporters `Purchasing.demo_PurchaseOrders` demo tables. The purchase-order sample includes intentional bad records; run `demodata/SilverDataQualityRules_demo_PurchaseOrders.sql` against `SQL_FMD_FRAMEWORK` to register rules that demonstrate quarantine and warning results. See `demodata/demo_Purchasing_PurchaseOrders.csv` for the sample rows.
 
 **Keyvault settings**  
 For future use.
