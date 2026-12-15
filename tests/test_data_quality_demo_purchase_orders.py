@@ -50,8 +50,8 @@ class PurchaseOrderDemoTests(unittest.TestCase):
         self.assertTrue(any(row["IsOrderFinalized"] not in {"0", "1"} for row in self.rows))
 
     def test_rules_target_registered_entity_and_cover_demo_issues(self):
-        self.assertIn("@Schema NVARCHAR(100) = 'Purchasing'", self.rules)
-        self.assertIn("@Name   NVARCHAR(200) = 'demo_PurchaseOrders'", self.rules)
+        self.assertIn("@Schema NVARCHAR(100) = 'dbo'", self.rules)
+        self.assertIn("@Name   NVARCHAR(200) = 'demo_Purchasing_PurchaseOrders'", self.rules)
         for rule_type in ("custom_expression", "unique", "range", "length",
                           "accepted_values", "row_count"):
             with self.subTest(rule_type=rule_type):
@@ -60,12 +60,12 @@ class PurchaseOrderDemoTests(unittest.TestCase):
         self.assertIn("ExpectedDeliveryDate >= OrderDate", self.rules)
 
     def test_setup_registers_entity_and_loader_writes_typed_lakehouse_table(self):
-        self.assertIn("SourceSchema = 'Purchasing' and SourceName = 'demo_PurchaseOrders'",
+        self.assertIn("SourceSchema = 'dbo' and SourceName = 'demo_Purchasing_PurchaseOrders'",
                       self.setup_code)
         self.assertIn("@PrimaryKeys = 'PurchaseOrderID'", self.setup_code)
         self.assertIn("jobs/execute/instances?beta=false", self.setup_code)
         self.assertIn("'executionData': {'compute': 'Spark'}", self.setup_code)
-        self.assertIn("('demo_Purchasing_PurchaseOrders.csv', 'Purchasing', 'demo_PurchaseOrders')",
+        self.assertIn("('demo_Purchasing_PurchaseOrders.csv', 'dbo', 'demo_Purchasing_PurchaseOrders')",
                       self.loader)
         for cast_type in ("'int'", "'date'", "'timestamp'"):
             with self.subTest(cast_type=cast_type):
