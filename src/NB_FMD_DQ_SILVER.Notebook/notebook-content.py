@@ -125,7 +125,9 @@ def _dq_row_violation(df, rule):
         values = params.get("values")
         if not isinstance(values, list) or not values:
             raise ValueError(f"Rule '{rule['RuleName']}': parameter 'values' must be a non-empty list.")
-        return _dq_any([F.col(c).isNotNull() & ~F.col(c).isin(values) for c in columns])
+        # Compare as strings so the list type never has to match the column type (for example a BOOLEAN column).
+        allowed = [str(v).lower() if isinstance(v, bool) else str(v) for v in values]
+        return _dq_any([F.col(c).isNotNull() & ~F.col(c).cast("string").isin(allowed) for c in columns])
 
     if rule_type == "length":
         low, high = params.get("min"), params.get("max")

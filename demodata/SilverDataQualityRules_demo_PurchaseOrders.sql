@@ -69,13 +69,13 @@ EXEC [integration].[sp_UpsertSilverDataQualityRule]
      @Parameters = '{"expression": "ExpectedDeliveryDate IS NULL OR ExpectedDeliveryDate >= OrderDate"}',
      @Severity = 'Warn';
 
--- The sample has IsOrderFinalized = 2 to demonstrate an accepted-values failure.
+-- The sample has LastEditedBy = 99 to demonstrate an accepted-values failure.
 EXEC [integration].[sp_UpsertSilverDataQualityRule]
      @SilverLayerEntityId = @SilverLayerEntityId,
-     @RuleName = 'IsOrderFinalized is boolean',
+     @RuleName = 'LastEditedBy is a known user',
      @RuleType = 'accepted_values',
-     @Columns = 'IsOrderFinalized',
-     @Parameters = '{"values": [0, 1]}',
+     @Columns = 'LastEditedBy',
+     @Parameters = '{"values": [1, 2, 3]}',
      @Severity = 'Warn';
 
 EXEC [integration].[sp_UpsertSilverDataQualityRule]

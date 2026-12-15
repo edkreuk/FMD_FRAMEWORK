@@ -49,7 +49,7 @@ class PurchaseOrderDemoTests(unittest.TestCase):
             row["ExpectedDeliveryDate"] and row["ExpectedDeliveryDate"] < row["OrderDate"]
             for row in self.rows
         ))
-        self.assertTrue(any(row["IsOrderFinalized"] not in {"0", "1"} for row in self.rows))
+        self.assertTrue(any(row["LastEditedBy"] not in {"1", "2", "3"} for row in self.rows))
 
     def test_rules_target_registered_entity_and_cover_demo_issues(self):
         self.assertIn("@Schema NVARCHAR(100) = 'demo_Purchasing'", self.rules)
