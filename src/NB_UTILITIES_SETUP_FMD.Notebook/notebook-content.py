@@ -302,6 +302,11 @@ def copy_to_tmp(name):
     Checks src/{name} first; if not found, checks src/business_domain/{name}.
     Returns the path for the first match only.
     """
+    # Extract to the session's local disk: the notebook Resources folder (builtin) has a small file/size quota
+    # and fails with OSError 122 (disk quota exceeded) for items with many files, such as reports.
+    import tempfile
+    extract_root = os.path.join(tempfile.gettempdir(), "fmd_setup_tmp")
+    shutil.rmtree(extract_root, ignore_errors=True)
     shutil.rmtree("./builtin/tmp", ignore_errors=True)
     path2zip = "./builtin/src/src.zip"
 
@@ -315,8 +320,8 @@ def copy_to_tmp(name):
             matched_files = [file for file in archive.namelist() if file.startswith(prefix)]
             if matched_files:
                 for file in matched_files:
-                    archive.extract(file, "./builtin/tmp")
-                return f"./builtin/tmp/{prefix}"  # Return only the first matching prefix
+                    archive.extract(file, extract_root)
+                return os.path.join(extract_root, prefix)  # Return only the first matching prefix
 
     return None  # Nothing found
 
