@@ -150,8 +150,8 @@ class DataQualityReportTests(unittest.TestCase):
                 self.assertTrue((REPORT / "StaticResources" / "RegisteredResources"
                                  / item["path"]).is_file())
                 logo = next(v for v in visuals if v["visual"]["visualType"] == "image")
-                self.assertEqual(logo["position"]["width"], 200)
-                self.assertEqual(logo["position"]["height"], 200)
+                self.assertEqual(logo["position"]["width"], 104)
+                self.assertEqual(logo["position"]["height"], 104)
                 self.assertEqual(logo["position"]["x"], 8)
                 self.assertEqual(logo["position"]["y"], 8)
                 for value in walk(visuals):
