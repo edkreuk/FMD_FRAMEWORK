@@ -112,6 +112,128 @@ def get_cluster_url():
         return None
     
 # -------------------------------
+# Workspace Handling for Cluster Request
+# -------------------------------
+
+FABRIC_API_BASE_URL = "https://api.fabric.microsoft.com/v1/"
+
+def invoke_fabric_api_request(method, path, payload=None):
+    """Call the public API without recursively handling long-running operations."""
+    headers = {
+        "Authorization": "Bearer " + notebookutils.credentials.getToken("pbi"),
+        "Content-Type": "application/json"
+    }
+    return requests.request(method, FABRIC_API_BASE_URL + path.lstrip("/"),
+                            headers=headers, json=payload, timeout=240)
+
+def invoke_fabric_request(method, url, payload=None):
+    import time as clock
+
+    headers = {
+        "Authorization": "Bearer " + notebookutils.credentials.getToken("pbi"),
+        "Content-Type": "application/json"
+    }
+    with requests.Session() as session:
+        retries = Retry(total=3, backoff_factor=5, status_forcelist=[502, 503, 504])
+        session.mount("https://", HTTPAdapter(max_retries=retries))
+        response = session.request(method, url, headers=headers, json=payload, timeout=240)
+        response.raise_for_status()
+
+    if response.status_code != 202:
+        return response
+
+    operation_id = response.headers.get("x-ms-operation-id")
+    if not operation_id:
+        raise RuntimeError("Fabric returned HTTP 202 without x-ms-operation-id.")
+    deadline = clock.monotonic() + 1200
+    while clock.monotonic() < deadline:
+        operation_response = invoke_fabric_api_request("get", f"operations/{operation_id}")
+        operation_response.raise_for_status()
+        operation = operation_response.json()
+        status = operation.get("status")
+        if status in ["NotStarted", "Running"]:
+            clock.sleep(2)
+        elif status == "Succeeded":
+            result = invoke_fabric_api_request("get", f"operations/{operation_id}/result")
+            result.raise_for_status()
+            return result
+        else:
+            raise RuntimeError(f"Fabric operation {operation_id} did not succeed: {operation}")
+    raise TimeoutError(f"Fabric operation {operation_id} did not finish within 20 minutes.")
+
+def get_workspace_metadata(workspace_id):
+    response = invoke_fabric_request("get", f"{cluster_base_url}metadata/folders/{workspace_id}")
+    response.raise_for_status()
+    return response.json()
+
+def set_workspace_icon(workspace_id, base64_png):
+    if base64_png is None:
+        return None
+    icon = f"data:image/png;base64,{base64_png}" if base64_png else ""
+    response = invoke_fabric_request("put", f"{cluster_base_url}metadata/folders/{workspace_id}",
+                                    {"icon": icon})
+    response.raise_for_status()
+    return response.json()
+
+# -------------------------------
+# FMD specific Icon functions
+# Inspired by Peer: https://peerinsights.hashnode.dev/automating-fabric-maintaining-workspace-icon-images
+# -------------------------------
+
+icon_display_size = "24"
+default_icon = f"<img height='{icon_display_size}' src='https://content.powerapps.com/resource/powerbiwfe/images/artifact-colored-icons.663f961f5a92d994a109.svg#c_group_workspace_24' />"
+
+def convert_svg_base64_to_png_base64(base64_svg):
+    svg_data = base64.b64decode(base64_svg)
+    png_bytes = cairosvg.svg2png(bytestring=svg_data)
+    return base64.b64encode(png_bytes).decode()
+
+def fill_svg(base64_svg, fill_color):
+    svg_data = base64.b64decode(base64_svg).decode("utf-8")
+    modified_svg = re.sub(r'fill="[^"]+"', f'fill="{fill_color}"', svg_data)
+    return base64.b64encode(modified_svg.encode("utf-8")).decode("utf-8")
+
+def display_workspace_icons(workspaces):
+    from html import escape
+
+    html = "<table width='100%'>"
+    html += "<tr><th style='text-align:left'>Workspace name</th><th style='text-align:left'>Workspace ID</th><th style='text-align:left; width:100px'>Old icon</th><th style='text-align:left; width:100px'>New icon</th></tr>"
+    for workspace in workspaces:
+        html += f"<tr><th style='text-align:left'>{escape(workspace.get('displayName', ''))}</th>"
+        html += f"<td style='text-align:left'>{escape(workspace.get('id', ''))}</td>"
+        icon_url = get_workspace_metadata(workspace.get("id")).get("iconUrl")
+        existing_icon = (f"<img height='{icon_display_size}' src='{escape(cluster_base_url + icon_url)}'/>"
+                         if icon_url is not None else default_icon)
+        html += f"<td style='text-align:left'>{existing_icon}</td>"
+        new_icon = workspace.get("icon_base64img")
+        if new_icon == "":
+            new_icon = default_icon
+        elif new_icon is not None:
+            new_icon = f"<img height='{icon_display_size}' src='data:image/png;base64,{escape(new_icon)}' />"
+        else:
+            new_icon = existing_icon
+        html += f"<td style='text-align:left'>{new_icon}</td></tr>"
+    displayHTML(html + "</table>")
+
+def add_letter_to_base64_png(base64_png, letter, font_size=20, text_color="black", bold=False):
+    from io import BytesIO
+
+    image = Image.open(BytesIO(base64.b64decode(base64_png)))
+    draw = ImageDraw.Draw(image)
+    try:
+        font = ImageFont.truetype("arial.ttf", font_size)
+    except OSError:
+        font = ImageFont.truetype("DejaVuSans-Bold.ttf", font_size)
+    text_bbox = draw.textbbox((0, 0), letter, font=font)
+    text_x = image.width - (text_bbox[2] - text_bbox[0])
+    offsets = [(0, 0), (1, 0), (0, 1), (1, 1)] if bold else [(0, 0)]
+    for offset_x, offset_y in offsets:
+        draw.text((text_x + offset_x, offset_y), letter, font=font, fill=text_color)
+    output_buffer = BytesIO()
+    image.save(output_buffer, format="PNG")
+    return base64.b64encode(output_buffer.getvalue()).decode("utf-8")
+
+# -------------------------------
 # Domain Management
 # -------------------------------
 def create_fabric_domain(domain_name):

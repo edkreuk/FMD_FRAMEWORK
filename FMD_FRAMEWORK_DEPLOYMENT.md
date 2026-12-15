@@ -110,6 +110,9 @@ lakehouse_schema_enabled = True           # Set to True if you want to use the l
 driver = '{ODBC Driver 18 for SQL Server}'# Change this if you use a different driver
 overwrite_variable_library = True         # By default the Library is overwritten, change this to "False" if you have custom changes
 ```
+
+Workspace icon assignment requires workspace Admin permissions. `NB_UTILITIES_SETUP_FMD` contains the metadata, icon preview, and image-conversion helpers used by both setup notebooks. Icon updates poll asynchronous operations for up to 20 minutes and raise failures instead of silently continuing.
+
 **Keyvault settings**  
 For future use.
 ```python
