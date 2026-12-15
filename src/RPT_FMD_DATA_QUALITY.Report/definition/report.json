@@ -40,6 +40,16 @@
           "name": "FmdDataQuality-1e4b7c98.json",
           "path": "FmdDataQuality-1e4b7c98.json",
           "type": "CustomTheme"
+        },
+        {
+          "name": "fmd-cover1765790000001.png",
+          "path": "fmd-cover1765790000001.png",
+          "type": "Image"
+        },
+        {
+          "name": "fmd-logo1765790000002.png",
+          "path": "fmd-logo1765790000002.png",
+          "type": "Image"
         }
       ]
     }
