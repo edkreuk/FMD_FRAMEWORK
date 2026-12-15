@@ -9,6 +9,7 @@ CSV_PATH = ROOT / "demodata" / "demo_Purchasing_PurchaseOrders.csv"
 RULES_PATH = ROOT / "demodata" / "SilverDataQualityRules_demo_PurchaseOrders.sql"
 SETUP_PATH = ROOT / "setup" / "NB_SETUP_FMD.ipynb"
 LOADER_PATH = ROOT / "src" / "NB_FMD_LOAD_DEMO_DATA.Notebook" / "notebook-content.py"
+UTILITIES_PATH = ROOT / "src" / "NB_UTILITIES_SETUP_FMD.Notebook" / "notebook-content.py"
 
 
 class PurchaseOrderDemoTests(unittest.TestCase):
@@ -26,6 +27,7 @@ class PurchaseOrderDemoTests(unittest.TestCase):
             if cell["cell_type"] == "code"
         )
         cls.loader = LOADER_PATH.read_text(encoding="utf-8")
+        cls.utilities = UTILITIES_PATH.read_text(encoding="utf-8")
 
     def test_csv_matches_wide_world_importers_purchase_order_columns(self):
         self.assertEqual(self.columns, [
@@ -63,8 +65,12 @@ class PurchaseOrderDemoTests(unittest.TestCase):
         self.assertIn("SourceSchema = 'demo_Purchasing' and SourceName = 'PurchaseOrders'",
                       self.setup_code)
         self.assertIn("@PrimaryKeys = 'PurchaseOrderID'", self.setup_code)
-        self.assertIn("jobs/execute/instances?beta=false", self.setup_code)
-        self.assertIn("'executionData': {'compute': 'Spark'}", self.setup_code)
+        self.assertNotIn("def create_demo_data_table", self.setup_code)
+        self.assertIn("%run NB_UTILITIES_SETUP_FMD", self.setup_code)
+        self.assertIn("create_demo_data_table(", self.setup_code)
+        self.assertIn("def create_demo_data_table", self.utilities)
+        self.assertIn("jobs/execute/instances?beta=false", self.utilities)
+        self.assertIn("'executionData': {'compute': 'Spark'}", self.utilities)
         self.assertIn("('demo_Purchasing_PurchaseOrders.csv', 'demo_Purchasing', 'PurchaseOrders')",
                       self.loader)
         for cast_type in ("'int'", "'date'", "'timestamp'"):

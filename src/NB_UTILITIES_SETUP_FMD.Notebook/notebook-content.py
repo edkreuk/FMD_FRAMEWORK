@@ -393,6 +393,47 @@ def get_item_display_name(workspace_name, name):
     """
     return run_fab_command(f"get /{workspace_name}.Workspace/{name} -q displayName", capture_output=True, silently_continue=True)
 
+def create_demo_data_table(code_workspace_name, code_workspace_id, data_workspace_name,
+                           data_workspace_guid, lakehouse_schema_enabled, branch,
+                           repo_owner, repo_name):
+    lakehouse_id = get_item_id(data_workspace_name, 'LH_DATA_LANDINGZONE.Lakehouse', 'id')
+    notebook_id = get_item_id(code_workspace_name, 'NB_FMD_LOAD_DEMO_DATA.Notebook', 'id')
+    url = (f'https://api.fabric.microsoft.com/v1/workspaces/{code_workspace_id}/'
+           f'notebooks/{notebook_id}/jobs/execute/instances?beta=false')
+    headers = {
+        'Authorization': 'Bearer ' + notebookutils.credentials.getToken('pbi'),
+        'Content-Type': 'application/json',
+    }
+    payload = {
+        'parameters': [
+            {'name': 'data_workspace_guid', 'value': data_workspace_guid, 'type': 'Text'},
+            {'name': 'landingzone_lakehouse_guid', 'value': lakehouse_id, 'type': 'Text'},
+            {'name': 'lakehouse_schema_enabled', 'value': lakehouse_schema_enabled, 'type': 'Boolean'},
+            {'name': 'branch', 'value': branch, 'type': 'Text'},
+            {'name': 'repo_owner', 'value': repo_owner, 'type': 'Text'},
+            {'name': 'repo_name', 'value': repo_name, 'type': 'Text'},
+        ],
+        'executionData': {'compute': 'Spark'},
+    }
+    response = requests.post(url, headers=headers, json=payload, timeout=240)
+    response.raise_for_status()
+    job_url = response.headers.get('Location')
+    if not job_url or not job_url.startswith('https://api.fabric.microsoft.com/v1/workspaces/'):
+        raise RuntimeError('Fabric did not return a valid notebook job status URL.')
+    deadline = time() + 3600
+    sleep(int(response.headers.get('Retry-After', '30')))
+    while time() < deadline:
+        response = requests.get(job_url, headers=headers, timeout=240)
+        response.raise_for_status()
+        job = response.json()
+        if job.get('status') == 'Completed':
+            print(f'Demo tables created in {data_workspace_name}')
+            return
+        if job.get('status') in ('Failed', 'Cancelled'):
+            raise RuntimeError(f"Demo notebook failed: {job.get('failureReason')}")
+        sleep(int(response.headers.get('Retry-After', '10')))
+    raise TimeoutError(f'Demo notebook did not finish in {data_workspace_name} within 60 minutes.')
+
 # -------------------------------
 # File and ID Replacement
 # -------------------------------
