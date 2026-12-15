@@ -43,7 +43,7 @@ from pyspark.sql import functions as F
 
 demo_tables = [
     ('customer.csv', 'in', 'customer'),
-    ('demo_Purchasing_PurchaseOrders.csv', 'dbo', 'demo_Purchasing_PurchaseOrders'),
+    ('demo_Purchasing_PurchaseOrders.csv', 'demo_Purchasing', 'PurchaseOrders'),
 ]
 
 for file_name, schema_name, table_name in demo_tables:
@@ -57,7 +57,7 @@ for file_name, schema_name, table_name in demo_tables:
     print(f'demodata/{file_name}: {len(pdf)} rows, {len(pdf.columns)} columns')
     df = spark.createDataFrame(pdf)
 
-    if table_name == 'demo_Purchasing_PurchaseOrders':
+    if table_name == 'PurchaseOrders':
         for column in ('PurchaseOrderID', 'SupplierID', 'DeliveryMethodID',
                        'ContactPersonID', 'IsOrderFinalized', 'LastEditedBy'):
             value = F.when(F.trim(F.col(column)) == '', None).otherwise(F.col(column))
