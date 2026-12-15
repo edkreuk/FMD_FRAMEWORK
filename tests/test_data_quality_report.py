@@ -133,6 +133,37 @@ class DataQualityReportTests(unittest.TestCase):
             page["visualInteractions"],
         )
 
+    def test_branding_is_applied_to_every_page(self):
+        report = read_json(REPORT / "definition" / "report.json")
+        resources = {item["name"]: item for package in report["resourcePackages"]
+                     if package["name"] == "RegisteredResources"
+                     for item in package["items"]}
+        for page, visuals in self.pages:
+            with self.subTest(page=page["displayName"]):
+                background = page["objects"]["background"][0]["properties"]
+                self.assertEqual(background["transparency"]["expr"]["Literal"]["Value"], "30D")
+                self.assertEqual(background["color"]["solid"]["color"]["expr"]
+                                 ["Literal"]["Value"], "'#0F766E'")
+                wallpaper = page["objects"]["outspace"][0]["properties"]
+                name = wallpaper["image"]["image"]["url"]["expr"]
+                item = resources[name["ResourcePackageItem"]["ItemName"]]
+                self.assertTrue((REPORT / "StaticResources" / "RegisteredResources"
+                                 / item["path"]).is_file())
+                logo = next(v for v in visuals if v["visual"]["visualType"] == "image")
+                self.assertEqual(logo["position"]["width"], 200)
+                self.assertEqual(logo["position"]["height"], 200)
+                self.assertEqual(logo["position"]["x"], 8)
+                self.assertEqual(logo["position"]["y"], 8)
+                for value in walk(visuals):
+                    if "fontSize" in value:
+                        size = value["fontSize"]
+                        if isinstance(size, dict):
+                            size = size["expr"]["Literal"]["Value"].removesuffix("D")
+                        else:
+                            size = size.removesuffix("pt")
+                        self.assertGreaterEqual(float(size), 14)
+                self.assertNotIn("#596579", json.dumps([page, visuals]))
+
     def test_detail_grains_are_fact_backed_and_preserve_logged_multiplicity(self):
         for _, visuals in self.pages:
             for visual in visuals:

@@ -265,6 +265,8 @@ Execute the **notebook** to apply your configuration and deploy the framework.
 
 The setup notebook also deploys the **SM_FMD_DATA_QUALITY** semantic model and **FMD Data Quality** Power BI report into the configuration workspace, after deploying the database. The report has three pages: estate overview, quality trends, and entity/rule detail. It covers Silver entities registered in this framework, not all data in the tenant.
 
+Every report page uses the FMD cover as wallpaper behind a teal (`#0F766E`) canvas at 30% transparency, with an enlarged upper-left logo. Labels use at least 14 pt and secondary text/status accents use mid navy (`#0B2A4A`).
+
 Configure these settings in `NB_SETUP_FMD.ipynb`:
 
 ```python

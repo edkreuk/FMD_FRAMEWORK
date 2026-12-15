@@ -32,7 +32,7 @@ table 'Rule Coverage'
 		lineageTag: e97fab3a-3982-4d9b-8cdb-65bdd88cf9b0
 
 	/// Display-only hex colour for the latest status. Not a metric.
-	measure 'Latest Status Color' = SWITCH ( SELECTEDVALUE ( 'Rule Coverage'[Latest Status] ), "Passed", "#107C41", "Warned", "#8A5700", "Quarantined", "#6B3FA0", "Failed", "#B42318", "Error", "#B42318", "#596579" )
+	measure 'Latest Status Color' = SWITCH ( SELECTEDVALUE ( 'Rule Coverage'[Latest Status] ), "Passed", "#107C41", "Warned", "#8A5700", "Quarantined", "#6B3FA0", "Failed", "#B42318", "Error", "#B42318", "#0B2A4A" )
 		displayFolder: Display
 		lineageTag: 6f99564d-2e90-4839-867f-8e6c5052b894
 

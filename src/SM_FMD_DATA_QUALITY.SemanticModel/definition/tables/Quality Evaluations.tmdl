@@ -68,7 +68,7 @@ table 'Quality Evaluations'
 		lineageTag: bd7a9ea1-ead1-4795-91ab-067211968bb4
 
 	/// Display-only hex colour for the audit status; neutral grey when the context has audit data issues. Not a metric.
-	measure 'Evaluation Status Color' = IF ( [Audit Data Issues] > 0, "#596579", SWITCH ( SELECTEDVALUE ( 'Quality Evaluations'[Status] ), "Passed", "#107C41", "Warned", "#8A5700", "Quarantined", "#6B3FA0", "Failed", "#B42318", "Error", "#B42318", "#596579" ) )
+	measure 'Evaluation Status Color' = IF ( [Audit Data Issues] > 0, "#0B2A4A", SWITCH ( SELECTEDVALUE ( 'Quality Evaluations'[Status] ), "Passed", "#107C41", "Warned", "#8A5700", "Quarantined", "#6B3FA0", "Failed", "#B42318", "Error", "#B42318", "#0B2A4A" ) )
 		displayFolder: Display
 		lineageTag: fc6a5e17-ab30-43ef-a2a7-b47e10d9ed34
 

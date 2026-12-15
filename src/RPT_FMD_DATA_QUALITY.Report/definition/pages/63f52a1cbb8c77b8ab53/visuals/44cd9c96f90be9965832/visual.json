@@ -136,8 +136,8 @@
                     "value": "Row-rule counts are not unique records. Evaluation timestamps use database time.",
                     "textStyle": {
                       "fontFamily": "Segoe UI Semibold",
-                      "fontSize": "12pt",
-                      "color": "#596579"
+                      "fontSize": "14pt",
+                      "color": "#0B2A4A"
                     }
                   }
                 ],

@@ -9,7 +9,7 @@
     "#8A5700",
     "#6B3FA0",
     "#B42318",
-    "#596579"
+    "#0B2A4A"
   ],
   "good": "#107C41",
   "neutral": "#8A5700",
@@ -30,12 +30,12 @@
       "color": "#0B1F3A"
     },
     "header": {
-      "fontSize": 12,
+      "fontSize": 14,
       "fontFace": "Segoe UI Semibold",
       "color": "#0B1F3A"
     },
     "label": {
-      "fontSize": 12,
+      "fontSize": 14,
       "fontFace": "Segoe UI",
       "color": "#0B1F3A"
     }
@@ -116,7 +116,7 @@
               }
             },
             "bold": true,
-            "fontSize": 11
+            "fontSize": 14
           }
         ],
         "values": [
@@ -141,7 +141,7 @@
                 "color": "#252423"
               }
             },
-            "fontSize": 11
+            "fontSize": 14
           }
         ]
       }
@@ -163,7 +163,7 @@
               }
             },
             "bold": true,
-            "fontSize": 11
+            "fontSize": 14
           }
         ],
         "values": [
@@ -188,7 +188,7 @@
                 "color": "#252423"
               }
             },
-            "fontSize": 11
+            "fontSize": 14
           }
         ]
       }
@@ -256,7 +256,7 @@
         "labels": [
           {
             "show": true,
-            "fontSize": 12
+            "fontSize": 14
           }
         ],
         "valueAxis": [
@@ -264,16 +264,16 @@
             "show": false,
             "gridlineShow": false,
             "showAxisTitle": false,
-            "fontSize": 12
+            "fontSize": 14
           }
         ],
         "categoryAxis": [
           {
             "show": true,
-            "fontSize": 12,
+            "fontSize": 14,
             "labelColor": {
               "solid": {
-                "color": "#596579"
+                "color": "#0B2A4A"
               }
             },
             "showAxisTitle": false,
@@ -446,7 +446,7 @@
           {
             "show": false,
             "labelPosition": "Above",
-            "fontSize": 12,
+            "fontSize": 14,
             "color": {
               "solid": {
                 "color": "#252423"
@@ -458,10 +458,10 @@
         "categoryAxis": [
           {
             "show": true,
-            "fontSize": 12,
+            "fontSize": 14,
             "labelColor": {
               "solid": {
-                "color": "#596579"
+                "color": "#0B2A4A"
               }
             },
             "showAxisTitle": false,
@@ -471,7 +471,7 @@
         "valueAxis": [
           {
             "show": true,
-            "fontSize": 12,
+            "fontSize": 14,
             "labelColor": {
               "solid": {
                 "color": "#605E5C"
