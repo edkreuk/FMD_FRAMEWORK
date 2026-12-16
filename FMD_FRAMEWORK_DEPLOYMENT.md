@@ -336,7 +336,7 @@ Lookup filtering can be checked locally with `python -m unittest discover -s tes
 
 ---
 
-Check out the [wiki](https://github.com/edkreuk/FMD_FRAMEWORK/wiki) for more information and detailed guidance on using the FMD Framework and how to load demo data.
+Check out the [FMD Framework](https://fmd-framework-documentation.vercel.app/) documentation for more information and detailed guidance on using the FMD Framework and how to load demo data.
 
 
 
