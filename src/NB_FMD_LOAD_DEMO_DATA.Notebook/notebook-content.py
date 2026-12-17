@@ -15,13 +15,8 @@
 # 
 # Creates the table the demo entity points at.
 # 
-# `load_demo_data = True` registers `[in].[customer]` in `integration.LandingzoneEntity`,
-# `BronzeLayerEntity` and `SilverLayerEntity`, but nothing ever creates the table itself.
-# A fresh deployment therefore loads nothing and reports success.
-# 
-# `NB_SETUP_FMD` cannot do it: it is a pure Python notebook with no Spark session, and it
-# downloads only `src/` and `config/`, not `demodata/`. This notebook has Spark, so the
-# setup invokes it once when `load_demo_data` is True.
+# `load_demo_data = True` registers demo entities in the integration tables. This notebook
+# downloads their CSV files and writes them as Delta tables to the Landing Zone.
 
 # PARAMETERS CELL ********************
 
@@ -44,26 +39,43 @@ branch = 'main'
 import pandas as pd
 import requests
 from io import StringIO
+from pyspark.sql import functions as F
 
-url = (f'https://raw.githubusercontent.com/{repo_owner}/{repo_name}/'
-       f'{branch}/demodata/customer.csv')
-response = requests.get(url, timeout=120)
-response.raise_for_status()
+demo_tables = [
+    ('customer.csv', 'in', 'customer'),
+    ('demo_Purchasing_PurchaseOrders.csv', 'demo_Purchasing', 'PurchaseOrders'),
+]
 
-# dtype=str: the landing zone is raw data. Bronze does the typing, and letting pandas
-# guess here is what makes a column change type between runs.
-pdf = pd.read_csv(StringIO(response.text), dtype=str).fillna('')
-print(f'demodata/customer.csv: {len(pdf)} rows, {len(pdf.columns)} columns')
+for file_name, schema_name, table_name in demo_tables:
+    url = (f'https://raw.githubusercontent.com/{repo_owner}/{repo_name}/'
+           f'{branch}/demodata/{file_name}')
+    response = requests.get(url, timeout=120)
+    response.raise_for_status()
 
-df = spark.createDataFrame(pdf)
+    # Keep raw values as strings; Bronze owns type conversion.
+    pdf = pd.read_csv(StringIO(response.text), dtype=str).fillna('')
+    print(f'demodata/{file_name}: {len(pdf)} rows, {len(pdf.columns)} columns')
+    df = spark.createDataFrame(pdf)
 
-# The demo entity is registered as SourceSchema 'in', SourceName 'customer'.
-table_path = 'in/customer' if lakehouse_schema_enabled else 'in_customer'
-target = (f'abfss://{data_workspace_guid}@onelake.dfs.fabric.microsoft.com/'
-          f'{landingzone_lakehouse_guid}/Tables/{table_path}')
+    if table_name == 'PurchaseOrders':
+        for column in ('PurchaseOrderID', 'SupplierID', 'DeliveryMethodID',
+                       'ContactPersonID', 'IsOrderFinalized', 'LastEditedBy'):
+            value = F.when(F.trim(F.col(column)) == '', None).otherwise(F.col(column))
+            df = df.withColumn(column, value.cast('int'))
+        for column in ('OrderDate', 'ExpectedDeliveryDate'):
+            value = F.when(F.trim(F.col(column)) == '', None).otherwise(F.col(column))
+            df = df.withColumn(column, value.cast('date'))
+        df = df.withColumn(
+            'LastEditedWhen',
+            F.when(F.trim(F.col('LastEditedWhen')) == '', None)
+             .otherwise(F.col('LastEditedWhen')).cast('timestamp'))
 
-df.write.format('delta').mode('overwrite').save(target)
-print(f'Demo table written to {target}')
+    table_path = (f'{schema_name}/{table_name}' if lakehouse_schema_enabled
+                  else f'{schema_name}_{table_name}')
+    target = (f'abfss://{data_workspace_guid}@onelake.dfs.fabric.microsoft.com/'
+              f'{landingzone_lakehouse_guid}/Tables/{table_path}')
+    df.write.format('delta').mode('overwrite').save(target)
+    print(f'Demo table written to {target}')
 
 # The SQL analytics endpoint syncs asynchronously, so INFORMATION_SCHEMA can still be
 # empty for a while after this. OneLake is the source of truth, not SQL.

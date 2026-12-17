@@ -1,0 +1,13 @@
+PurchaseOrderID,SupplierID,OrderDate,DeliveryMethodID,ContactPersonID,ExpectedDeliveryDate,SupplierReference,IsOrderFinalized,Comments,InternalComments,LastEditedBy,LastEditedWhen
+1,4,2025-01-03,3,2,2025-01-10,DEMO-PO-001,0,Office supplies order,,1,2025-01-03 09:15:00
+2,7,2025-01-05,2,4,2025-01-12,DEMO-PO-002,1,Replacement parts received,Checked against packing slip,1,2025-01-13 11:30:00
+3,12,2025-01-08,4,6,2025-01-22,DEMO-PO-003,0,Quarterly stock replenishment,,2,2025-01-08 14:05:00
+4,,2025-01-15,3,2,2025-01-24,DEMO-PO-004,1,Paper and packaging,Missing supplier is an intentional demo issue,1,2025-01-25 08:45:00
+5,-9,2025-02-02,1,7,2025-02-09,DEMO-PO-005,0,Workshop consumables,Negative supplier ID is an intentional demo issue,3,2025-02-02 10:20:00
+6,15,2025-02-11,0,8,2025-02-19,DEMO-PO-006,1,Network equipment,Invalid delivery method is an intentional demo issue,2,2025-02-20 16:10:00
+7,7,2025-02-28,4,4,2025-02-18,DEMO-PO-007,0,Seasonal display items,Expected date before order date is intentional,1,2025-02-18 12:00:00
+8,12,2025-03-01,3,6,2025-03-12,REFERENCE-EXCEEDS-TWENTY-CHARS,1,Warehouse safety supplies,Overlong supplier reference is intentional,3,2025-03-13 09:25:00
+9,21,2025-03-09,1,10,2025-03-20,DEMO-PO-009,1,Replacement tools,Unknown editor is intentional,99,2025-03-09 15:40:00
+10,9,2025-03-17,2,7,2025-03-26,DEMO-PO-010,1,Printer supplies,Quantity verified,1,2025-03-27 13:15:00
+11,15,2025-04-04,4,8,2025-04-16,DEMO-PO-011,0,Spare components,,3,2025-04-04 08:30:00
+3,21,2025-04-14,3,10,2025-04-25,DEMO-PO-DUPLICATE,1,Facilities maintenance stock,Duplicate order key is intentional,2,2025-04-26 10:55:00

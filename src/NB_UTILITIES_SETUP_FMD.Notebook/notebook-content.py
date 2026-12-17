@@ -17,6 +17,9 @@
 
 # CELL ********************
 
+import re
+
+
 variable_parameters = {
     "key_vault_uri_name": key_vault_uri_name,
     "lakehouse_schema_enabled": lakehouse_schema_enabled,
@@ -108,6 +111,128 @@ def get_cluster_url():
         print("Cluster URL not found.")
         return None
     
+# -------------------------------
+# Workspace Handling for Cluster Request
+# -------------------------------
+
+FABRIC_API_BASE_URL = "https://api.fabric.microsoft.com/v1/"
+
+def invoke_fabric_api_request(method, path, payload=None):
+    """Call the public API without recursively handling long-running operations."""
+    headers = {
+        "Authorization": "Bearer " + notebookutils.credentials.getToken("pbi"),
+        "Content-Type": "application/json"
+    }
+    return requests.request(method, FABRIC_API_BASE_URL + path.lstrip("/"),
+                            headers=headers, json=payload, timeout=240)
+
+def invoke_fabric_request(method, url, payload=None):
+    import time as clock
+
+    headers = {
+        "Authorization": "Bearer " + notebookutils.credentials.getToken("pbi"),
+        "Content-Type": "application/json"
+    }
+    with requests.Session() as session:
+        retries = Retry(total=3, backoff_factor=5, status_forcelist=[502, 503, 504])
+        session.mount("https://", HTTPAdapter(max_retries=retries))
+        response = session.request(method, url, headers=headers, json=payload, timeout=240)
+        response.raise_for_status()
+
+    if response.status_code != 202:
+        return response
+
+    operation_id = response.headers.get("x-ms-operation-id")
+    if not operation_id:
+        raise RuntimeError("Fabric returned HTTP 202 without x-ms-operation-id.")
+    deadline = clock.monotonic() + 1200
+    while clock.monotonic() < deadline:
+        operation_response = invoke_fabric_api_request("get", f"operations/{operation_id}")
+        operation_response.raise_for_status()
+        operation = operation_response.json()
+        status = operation.get("status")
+        if status in ["NotStarted", "Running"]:
+            clock.sleep(2)
+        elif status == "Succeeded":
+            result = invoke_fabric_api_request("get", f"operations/{operation_id}/result")
+            result.raise_for_status()
+            return result
+        else:
+            raise RuntimeError(f"Fabric operation {operation_id} did not succeed: {operation}")
+    raise TimeoutError(f"Fabric operation {operation_id} did not finish within 20 minutes.")
+
+def get_workspace_metadata(workspace_id):
+    response = invoke_fabric_request("get", f"{cluster_base_url}metadata/folders/{workspace_id}")
+    response.raise_for_status()
+    return response.json()
+
+def set_workspace_icon(workspace_id, base64_png):
+    if base64_png is None:
+        return None
+    icon = f"data:image/png;base64,{base64_png}" if base64_png else ""
+    response = invoke_fabric_request("put", f"{cluster_base_url}metadata/folders/{workspace_id}",
+                                    {"icon": icon})
+    response.raise_for_status()
+    return response.json()
+
+# -------------------------------
+# FMD specific Icon functions
+# Inspired by Peer: https://peerinsights.hashnode.dev/automating-fabric-maintaining-workspace-icon-images
+# -------------------------------
+
+icon_display_size = "24"
+default_icon = f"<img height='{icon_display_size}' src='https://content.powerapps.com/resource/powerbiwfe/images/artifact-colored-icons.663f961f5a92d994a109.svg#c_group_workspace_24' />"
+
+def convert_svg_base64_to_png_base64(base64_svg):
+    svg_data = base64.b64decode(base64_svg)
+    png_bytes = cairosvg.svg2png(bytestring=svg_data)
+    return base64.b64encode(png_bytes).decode()
+
+def fill_svg(base64_svg, fill_color):
+    svg_data = base64.b64decode(base64_svg).decode("utf-8")
+    modified_svg = re.sub(r'fill="[^"]+"', f'fill="{fill_color}"', svg_data)
+    return base64.b64encode(modified_svg.encode("utf-8")).decode("utf-8")
+
+def display_workspace_icons(workspaces):
+    from html import escape
+
+    html = "<table width='100%'>"
+    html += "<tr><th style='text-align:left'>Workspace name</th><th style='text-align:left'>Workspace ID</th><th style='text-align:left; width:100px'>Old icon</th><th style='text-align:left; width:100px'>New icon</th></tr>"
+    for workspace in workspaces:
+        html += f"<tr><th style='text-align:left'>{escape(workspace.get('displayName', ''))}</th>"
+        html += f"<td style='text-align:left'>{escape(workspace.get('id', ''))}</td>"
+        icon_url = get_workspace_metadata(workspace.get("id")).get("iconUrl")
+        existing_icon = (f"<img height='{icon_display_size}' src='{escape(cluster_base_url + icon_url)}'/>"
+                         if icon_url is not None else default_icon)
+        html += f"<td style='text-align:left'>{existing_icon}</td>"
+        new_icon = workspace.get("icon_base64img")
+        if new_icon == "":
+            new_icon = default_icon
+        elif new_icon is not None:
+            new_icon = f"<img height='{icon_display_size}' src='data:image/png;base64,{escape(new_icon)}' />"
+        else:
+            new_icon = existing_icon
+        html += f"<td style='text-align:left'>{new_icon}</td></tr>"
+    displayHTML(html + "</table>")
+
+def add_letter_to_base64_png(base64_png, letter, font_size=20, text_color="black", bold=False):
+    from io import BytesIO
+
+    image = Image.open(BytesIO(base64.b64decode(base64_png)))
+    draw = ImageDraw.Draw(image)
+    try:
+        font = ImageFont.truetype("arial.ttf", font_size)
+    except OSError:
+        font = ImageFont.truetype("DejaVuSans-Bold.ttf", font_size)
+    text_bbox = draw.textbbox((0, 0), letter, font=font)
+    text_x = image.width - (text_bbox[2] - text_bbox[0])
+    offsets = [(0, 0), (1, 0), (0, 1), (1, 1)] if bold else [(0, 0)]
+    for offset_x, offset_y in offsets:
+        draw.text((text_x + offset_x, offset_y), letter, font=font, fill=text_color)
+    output_buffer = BytesIO()
+    image.save(output_buffer, format="PNG")
+    return base64.b64encode(output_buffer.getvalue()).decode("utf-8")
+
 # -------------------------------
 # Domain Management
 # -------------------------------
@@ -268,6 +393,47 @@ def get_item_display_name(workspace_name, name):
     """
     return run_fab_command(f"get /{workspace_name}.Workspace/{name} -q displayName", capture_output=True, silently_continue=True)
 
+def create_demo_data_table(code_workspace_name, code_workspace_id, data_workspace_name,
+                           data_workspace_guid, lakehouse_schema_enabled, branch,
+                           repo_owner, repo_name):
+    lakehouse_id = get_item_id(data_workspace_name, 'LH_DATA_LANDINGZONE.Lakehouse', 'id')
+    notebook_id = get_item_id(code_workspace_name, 'NB_FMD_LOAD_DEMO_DATA.Notebook', 'id')
+    url = (f'https://api.fabric.microsoft.com/v1/workspaces/{code_workspace_id}/'
+           f'notebooks/{notebook_id}/jobs/execute/instances?beta=false')
+    headers = {
+        'Authorization': 'Bearer ' + notebookutils.credentials.getToken('pbi'),
+        'Content-Type': 'application/json',
+    }
+    payload = {
+        'parameters': [
+            {'name': 'data_workspace_guid', 'value': data_workspace_guid, 'type': 'Text'},
+            {'name': 'landingzone_lakehouse_guid', 'value': lakehouse_id, 'type': 'Text'},
+            {'name': 'lakehouse_schema_enabled', 'value': lakehouse_schema_enabled, 'type': 'Boolean'},
+            {'name': 'branch', 'value': branch, 'type': 'Text'},
+            {'name': 'repo_owner', 'value': repo_owner, 'type': 'Text'},
+            {'name': 'repo_name', 'value': repo_name, 'type': 'Text'},
+        ],
+        'executionData': {'compute': 'Spark'},
+    }
+    response = requests.post(url, headers=headers, json=payload, timeout=240)
+    response.raise_for_status()
+    job_url = response.headers.get('Location')
+    if not job_url or not job_url.startswith('https://api.fabric.microsoft.com/v1/workspaces/'):
+        raise RuntimeError('Fabric did not return a valid notebook job status URL.')
+    deadline = time() + 3600
+    sleep(int(response.headers.get('Retry-After', '30')))
+    while time() < deadline:
+        response = requests.get(job_url, headers=headers, timeout=240)
+        response.raise_for_status()
+        job = response.json()
+        if job.get('status') == 'Completed':
+            print(f'Demo tables created in {data_workspace_name}')
+            return
+        if job.get('status') in ('Failed', 'Cancelled'):
+            raise RuntimeError(f"Demo notebook failed: {job.get('failureReason')}")
+        sleep(int(response.headers.get('Retry-After', '10')))
+    raise TimeoutError(f'Demo notebook did not finish in {data_workspace_name} within 60 minutes.')
+
 # -------------------------------
 # File and ID Replacement
 # -------------------------------
@@ -299,6 +465,11 @@ def copy_to_tmp(name):
     Checks src/{name} first; if not found, checks src/business_domain/{name}.
     Returns the path for the first match only.
     """
+    # Extract to the session's local disk: the notebook Resources folder (builtin) has a small file/size quota
+    # and fails with OSError 122 (disk quota exceeded) for items with many files, such as reports.
+    import tempfile
+    extract_root = os.path.join(tempfile.gettempdir(), "fmd_setup_tmp")
+    shutil.rmtree(extract_root, ignore_errors=True)
     shutil.rmtree("./builtin/tmp", ignore_errors=True)
     path2zip = "./builtin/src/src.zip"
 
@@ -312,8 +483,8 @@ def copy_to_tmp(name):
             matched_files = [file for file in archive.namelist() if file.startswith(prefix)]
             if matched_files:
                 for file in matched_files:
-                    archive.extract(file, "./builtin/tmp")
-                return f"./builtin/tmp/{prefix}"  # Return only the first matching prefix
+                    archive.extract(file, extract_root)
+                return os.path.join(extract_root, prefix)  # Return only the first matching prefix
 
     return None  # Nothing found
 
@@ -476,7 +647,7 @@ def assign_workspace_environment(workspace_name, environment_name):
         run_fab_command(
             f"set {workspace_name}.workspace -q sparkSettings.environment.name -i {environment_name} -f",
             capture_output=True,
-            silently_continue=False,
+            silently_continue=True,
         )
         print(f"✅ Environment assigned to workspace '{workspace_name}'")
     except Exception as e:
@@ -542,7 +713,6 @@ def assign_item_to_folder(workspace_name, item_id, folder_name):
         print(f"✅ Folder {folder_name} assigned to item in '{workspace_name}'")
     except Exception as e:
         print(f"❌ Failed to assign folder: {e}")
-
 # -------------------------------
 # Workspace deployment
 # -------------------------------
@@ -583,6 +753,36 @@ def deploy_workspaces(domain_name,workspace, workspace_name, environment_name, o
 
     tasks.append({"task_name": f"Create or Update workspace {workspace_name}","task_duration": int(time() - start),"status": "success" })
 
+# -------------------------------
+# Semantic Model and reporting
+# -------------------------------
+def update_report_definition(tmp_path, workspace_name):
+    """Rewrites definition.pbir (schema 2.x) so the report is live-connected to the deployed semantic model."""
+    definition_path = os.path.join(tmp_path, "definition.pbir")
+
+    with open(definition_path, "r", encoding="utf8") as file:
+        report_definition = json.load(file)
+
+    dataset_reference = report_definition.setdefault("datasetReference", {})
+    by_path = dataset_reference.pop("byPath", None) or {}
+    model_name = os.path.basename(by_path.get("path", "").rstrip("/\\")).replace(".SemanticModel", "")
+    if not model_name:
+        raise RuntimeError("Cannot bind report: definition.pbir has no byPath semantic model reference.")
+
+    semantic_model_id = get_item_id(workspace_name, f"{model_name}.SemanticModel", 'id')
+    if not semantic_model_id or not re.fullmatch(r"[0-9a-fA-F-]{36}", semantic_model_id.strip()):
+        raise RuntimeError(f"Cannot bind report: deployed semantic model '{model_name}' not found in '{workspace_name}'. Deploy the semantic model first.")
+
+    dataset_reference["byConnection"] = {
+        "connectionString": (
+            f"Data Source=powerbi://api.powerbi.com/v1.0/myorg/{workspace_name};"
+            f"Initial Catalog={model_name};"
+            f"access mode=readonly;integrated security=ClaimsToken;semanticmodelid={semantic_model_id}"
+        )
+    }
+
+    with open(definition_path, "w", encoding="utf8") as file:
+        json.dump(report_definition, file, indent=2)
 # -------------------------------
 # Item deployment
 # -------------------------------
@@ -698,6 +898,43 @@ def deploy_item(workspace_name,name, mapping_table, environment_name, tasks, lak
 
         mapping_type='SQLDatabase'
         return server, database_name
+    
+    elif "SemanticModel" in name:
+        print(f"Replacing connections guid in {workspace_name}: {name}")
+        connection_list=get_existing_connections_by_id()
+        replace_ids_and_mark_inactive(tmp_path, mapping_table, environment_name, connection_list)
+        sql_server = variable_parameters.get("fmd_fabric_db_connection")
+        sql_database = variable_parameters.get("fmd_fabric_db_name")
+        if not sql_server or not sql_database:
+            raise RuntimeError("Cannot deploy semantic model: SQL database server/name unknown. Deploy the SQL database first.")
+        for root, _, files in os.walk(tmp_path):
+            for file_name in files:
+                if file_name.endswith('.tmdl'):
+                    file_path = os.path.join(root, file_name)
+                    with open(file_path, 'r', encoding='utf-8') as file:
+                        content = file.read()
+                    content = content.replace("FMD_SQL_SERVER_PLACEHOLDER", sql_server).replace("FMD_SQL_DATABASE_PLACEHOLDER", sql_database)
+                    with open(file_path, 'w', encoding='utf-8') as file:
+                        file.write(content)
+        result = run_fab_command(f"import / {workspace_name}.Workspace/{name} -i {tmp_path} -f",capture_output=True, silently_continue=True)
+        new_id = get_item_id(workspace_name, name, 'id')
+        server = get_item_id(workspace_name, name, 'properties.serverFqdn')
+        database_name = get_item_id(workspace_name, name, 'properties.databaseName')
+        assign_item_to_folder(workspace_name=workspace_name, item_id=new_id, folder_name='SemanticModel')
+        upsert_mapping(mapping_table, {"Description":deployment_item['name'] , "environment": 'config',"ItemType": 'SemanticModel', "old_id": it["id"],"new_id": new_id})
+        mapping_type='SemanticModel'
+
+    elif "Report" in name:
+        print(f"Replacing connections guid in {workspace_name}: {name}")
+        connection_list=get_existing_connections_by_id()
+        update_report_definition(tmp_path, workspace_name)
+        result = run_fab_command(f"import / {workspace_name}.Workspace/{name} -i {tmp_path} -f",capture_output=True, silently_continue=True)
+        new_id = get_item_id(workspace_name, name, 'id')
+
+        assign_item_to_folder(workspace_name=workspace_name, item_id=new_id, folder_name='Report')
+        mapping_type='Report'
+      
+        
     if 'result' in locals() and result is not None:
         print(result)
     else:
@@ -841,246 +1078,6 @@ def create_or_get_fmd_connection(connection_name,connection_role, type):
     except Exception as e:
         print(f"❌ Failed to apply role: {e}")
     return connection_id
-
-# METADATA ********************
-
-# META {
-# META   "language": "python",
-# META   "language_group": "jupyter_python"
-# META }
-
-# CELL ********************
-
-# -------------------------------
-# Workspace Handling for Cluster Request
-# -------------------------------
-
-FABRIC_API_BASE_URL = "https://api.fabric.microsoft.com/v1/"
-
-def invoke_fabric_api_request(method, path, payload=None):
-    """Call the Fabric public REST API with a path relative to /v1/.
-
-    invoke_fabric_request() polls long running operations through this helper, but
-    it was referenced without ever being defined, so reaching the 202 branch raised
-    NameError: name 'invoke_fabric_api_request' is not defined.
-
-    Deliberately does not handle 202 itself, so that it cannot recurse into the
-    poller that calls it.
-    """
-    headers = {
-        "Authorization": "Bearer " + notebookutils.credentials.getToken("pbi"),
-        "Content-Type": "application/json"
-    }
-    return requests.request(method,
-                            FABRIC_API_BASE_URL + path.lstrip("/"),
-                            headers=headers,
-                            json=payload,
-                            timeout=240)
-
-def invoke_fabric_request(method, url, payload=None):
-    
-    headers = {
-        "Authorization": "Bearer " + notebookutils.credentials.getToken("pbi"),
-        "Content-Type": "application/json"
-    }
-
-    try:
-        session = requests.Session()
-        retries = Retry(total=3, backoff_factor=5, status_forcelist=[502, 503, 504])
-        adapter = HTTPAdapter(max_retries=retries)
-        session.mount('http://', adapter)
-        session.mount('https://', adapter)
-
-        response = session.request(method, url, headers=headers, json=payload, timeout=240)      
-        if (response.status_code == 202):
-            operation_id = response.headers.get('x-ms-operation-id')
-            
-            # Poll the operation status until it's done - sleep 2 seconds between polls
-            while True:
-                operation_state_response = invoke_fabric_api_request("get", f"operations/{operation_id}")
-                operation_state = operation_state_response.json().get("status")
-
-                if operation_state in ["NotStarted", "Running"]:
-                    time.sleep(2)
-                elif operation_state == "Succeeded":
-                    response = invoke_fabric_api_request("get", f"operations/{operation_id}/result")
-                    break
-                else:
-                    break
-        
-        return response
-
-    except requests.RequestException as ex:
-        print(ex)
-
-def get_workspace_metadata(workspace_id):
-    response = invoke_fabric_request("get", f"{cluster_base_url}metadata/folders/{workspace_id}")
-    response.raise_for_status()
-    return response.json()
-
-def set_workspace_icon(workspace_id, base64_png):
-    icon=None
-    if base64_png == "":
-        icon = ""
-    elif base64_png:
-        icon = f"data:image/png;base64,{base64_png}"
-
-    if icon is not None:
-        payload = { "icon": icon }
-        try:
-            response = invoke_fabric_request("put", f"{cluster_base_url}metadata/folders/{workspace_id}", payload)
-            response.raise_for_status()
-            return response.json()
-        except Exception as e:
-            print(f"Could not set icon on workspace id {workspace_id}: {e}. Ensure that the user is admin on workspace.")
-            return None
-# -------------------------------
-# FMD specific Icon functions
-# Inspiration and the code is coming from Peer, who wrote a blog post about this (https://peerinsights.hashnode.dev/automating-fabric-maintaining-workspace-icon-images) 
-# -------------------------------
-icon_display_size = "24"
-default_icon = f"<img height='{icon_display_size}' src='https://content.powerapps.com/resource/powerbiwfe/images/artifact-colored-icons.663f961f5a92d994a109.svg#c_group_workspace_24' />"
-
-def convert_svg_base64_to_png_base64(base64_svg):
-    svg_data = base64.b64decode(base64_svg)
-    png_bytes = cairosvg.svg2png(bytestring=svg_data)
-    base64_png = base64.b64encode(png_bytes).decode()
-    return base64_png
-
-
-def fill_svg(base64_svg, fill_color):
-    try:
-        svg_data = base64.b64decode(base64_svg).decode('utf-8')
-        modified_svg = re.sub(r'fill="[^"]+"', f'fill="{fill_color}"', svg_data)
-        return base64.b64encode(modified_svg.encode('utf-8')).decode('utf-8')
-    except Exception as e:
-        print(f"Failed colorfill of image: {e}. Skipping")
-
-def display_workspace_icons(workspaces):
-    html = "<table width='100%'>"
-    html += "<th style='text-align:left'>Workspace name</th><th style='text-align:left'>Workspace ID</th><th style='text-align:left; width:100px'>Old icon</th><th style='text-align:left; width:100px'>New icon</th>"
-    for workspace in workspaces:
-        html += f"<tr><th style='text-align:left'>{workspace.get('displayName')}</td>"
-        html += f"<td style='text-align:left'>{workspace.get('id')}</td>"
-        iconUrl = get_workspace_metadata(workspace.get('id')).get('iconUrl')
-        existing_icon = f"<img height='{icon_display_size}' src='{cluster_base_url}{iconUrl}'/>" if iconUrl is not None else default_icon
-        html += f"<td style='text-align:left'>{existing_icon}</td>"
-        new_icon = workspace.get('icon_base64img')
-        if workspace.get('icon_base64img',"") == "":
-            new_icon = default_icon
-        else:
-            new_icon = f"<img height='{icon_display_size}' src='data:image/png;base64,{new_icon}' />" if new_icon is not None else existing_icon
-        html += f"<td style='text-align:left'>{new_icon}</td></tr>"
-    
-    displayHTML(html)   
-
-def add_letter_to_base64_png(base64_png, letter, font_size=20, text_color="black", bold=False):
-    image_data = base64.b64decode(base64_png)
-    image = Image.open(io.BytesIO(image_data))
-
-    draw = ImageDraw.Draw(image)
-    
-    try:
-        font = ImageFont.truetype("arial.ttf", font_size)
-    except IOError:
-        font = ImageFont.truetype("DejaVuSans-Bold.ttf", font_size)
-        
-    padding = 0
-    text_bbox = draw.textbbox((0, 0), letter, font=font)  # Get bounding box
-    text_width = text_bbox[2] - text_bbox[0]
-    text_height = text_bbox[3] - text_bbox[1]
-    
-    text_x = image.width - text_width - padding
-    text_y = padding
-
-    if bold:
-        for offset in [(0, 0), (1, 0), (0, 1), (1, 1)]:
-            draw.text((text_x + offset[0], text_y + offset[1]), letter, font=font, fill=text_color)
-    else:
-        draw.text((text_x, text_y), letter, font=font, fill=text_color)
-
-    output_buffer = io.BytesIO()
-    image.save(output_buffer, format="PNG")
-    new_base64_png = base64.b64encode(output_buffer.getvalue()).decode("utf-8")
-
-    return new_base64_png
-
-# METADATA ********************
-
-# META {
-# META   "language": "python",
-# META   "language_group": "jupyter_python"
-# META }
-
-# CELL ********************
-
-# -------------------------------
-# Demo data
-# -------------------------------
-
-def create_demo_data_table(code_workspace_name, data_workspace_name,
-                           lakehouse_schema_enabled, branch,
-                           repo_owner, repo_name, timeout_seconds=1200):
-    """Run NB_FMD_LOAD_DEMO_DATA so the demo entity has a table to point at.
-
-    load_demo_data registers [in].[customer] in LandingzoneEntity, BronzeLayerEntity
-    and SilverLayerEntity, but nothing creates the table itself, so a fresh deployment
-    loads nothing and reports success.
-
-    This notebook cannot do it: it is a pure Python notebook with no Spark session, and
-    it downloads only src/ and config/, not demodata/. NB_FMD_LOAD_DEMO_DATA has Spark,
-    so run it once, here, on the REST API the setup already uses.
-    """
-    start = time()
-    code_workspace_id = get_workspace_id_by_name(code_workspace_name)
-    data_workspace_id = get_workspace_id_by_name(data_workspace_name)
-    notebook_id  = get_item_id(code_workspace_name, 'NB_FMD_LOAD_DEMO_DATA.Notebook', 'id')
-    lakehouse_id = get_item_id(data_workspace_name, 'LH_DATA_LANDINGZONE.Lakehouse', 'id')
-
-    if not notebook_id or not lakehouse_id:
-        print("❌ Demo data: NB_FMD_LOAD_DEMO_DATA or LH_DATA_LANDINGZONE not found, skipping")
-        return
-
-    payload = {"executionData": {"parameters": {
-        "data_workspace_guid":        {"value": data_workspace_id, "type": "string"},
-        "landingzone_lakehouse_guid": {"value": lakehouse_id,      "type": "string"},
-        "lakehouse_schema_enabled":   {"value": bool(lakehouse_schema_enabled), "type": "bool"},
-        "repo_owner":                 {"value": repo_owner, "type": "string"},
-        "repo_name":                  {"value": repo_name,  "type": "string"},
-        "branch":                     {"value": branch,     "type": "string"},
-    }}}
-
-    print("Creating the demo table [in].[customer] in LH_DATA_LANDINGZONE")
-    response = invoke_fabric_api_request(
-        "POST",
-        f"workspaces/{code_workspace_id}/items/{notebook_id}/jobs/instances?jobType=RunNotebook",
-        payload)
-
-    location = (response.headers or {}).get("Location") if hasattr(response, "headers") else None
-    if not location:
-        print("❌ Demo data: the notebook run was not accepted")
-        return
-
-    job_url = location.split("/v1/", 1)[-1]
-    deadline = time() + timeout_seconds
-    while time() < deadline:
-        sleep(15)
-        status = invoke_fabric_api_request("GET", job_url).json().get("status")
-        if status in ("Completed", "Failed", "Cancelled", "Deduped"):
-            break
-    else:
-        status = "TimedOut"
-
-    if status == "Completed":
-        print("✅ Demo table [in].[customer] created")
-    else:
-        # Do not fail the deployment for the demo: the framework itself is fine.
-        print(f"❌ Demo data: NB_FMD_LOAD_DEMO_DATA finished as {status}. "
-              f"The framework deployed correctly; only the demo table is missing.")
-
-    tasks.append({"task_name": "Create demo data table",
-                  "task_duration": int(time() - start),
-                  "status": "success" if status == "Completed" else "failed"})
 
 # METADATA ********************
 

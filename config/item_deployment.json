@@ -40,6 +40,11 @@
         "type": "Notebook"
     },
     {
+        "name": "NB_FMD_DQ_SILVER.Notebook",
+        "id": "5d0c7e1a-3b84-4f6e-9a27-6c1f8e2b4d90",
+        "type": "Notebook"
+    },
+    {
         "name": "NB_FMD_LOAD_DEMO_DATA.Notebook",
         "id": "fa1efb9b-28ed-92ed-4b0e-5a1e22fd8f9e",
         "type": "Notebook"
@@ -168,6 +173,16 @@
         "name": "PL_FMD_LOAD_ALL.DataPipeline",
         "id": "1b6d7d0d-d04b-4bc2-a6da-7a876216561d",
         "type": "DataPipeline"
+    },
+   {
+        "name": "SM_FMD_DATA_QUALITY.SemanticModel",
+        "id": "dba7406f-bbc0-4ea0-a206-811823e2d23f",
+        "type": "SemanticModel"
+    },
+        {
+        "name": "RPT_FMD_DATA_QUALITY.Report",
+        "id": "3ac5ff4d-8288-425a-b442-91c18172fac9",
+        "type": "Report"
     },
    {
         "name": "ENV_FMD.Environment",

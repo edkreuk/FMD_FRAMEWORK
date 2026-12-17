@@ -1,0 +1,19 @@
+model Model
+	culture: en-US
+	defaultPowerBIDataSourceVersion: powerBI_V3
+	discourageImplicitMeasures
+	sourceQueryCulture: en-US
+	dataAccessOptions
+		legacyRedirects
+		returnErrorValuesAsNull
+
+annotation __PBI_TimeIntelligenceEnabled = 0
+
+ref table Entity
+ref table Rule
+ref table 'Quality Evaluations'
+ref table 'Rule Coverage'
+ref table Date
+
+ref expression SqlServer
+ref expression SqlDatabase

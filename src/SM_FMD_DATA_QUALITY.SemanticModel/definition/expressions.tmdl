@@ -1,0 +1,7 @@
+/// Fabric SQL database server (replaced at deployment).
+expression SqlServer = "FMD_SQL_SERVER_PLACEHOLDER" meta [IsParameterQuery=true, Type="Text", IsParameterQueryRequired=true]
+	lineageTag: 2d705816-c621-4538-a10b-593081a3f7c3
+
+/// Fabric SQL database name (replaced at deployment).
+expression SqlDatabase = "FMD_SQL_DATABASE_PLACEHOLDER" meta [IsParameterQuery=true, Type="Text", IsParameterQueryRequired=true]
+	lineageTag: b718840f-debc-4606-ad02-cc8d72bebcf2

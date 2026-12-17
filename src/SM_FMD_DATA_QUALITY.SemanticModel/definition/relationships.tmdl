@@ -1,0 +1,19 @@
+relationship 1170fb25-ef49-4c8b-a408-10b96677a801
+	fromColumn: 'Quality Evaluations'.'Entity Key'
+	toColumn: Entity.'Entity Key'
+
+relationship b107bacd-c4b9-4628-94de-b9fbd4c3cf8c
+	fromColumn: 'Quality Evaluations'.'Rule Key'
+	toColumn: Rule.'Rule Key'
+
+relationship 4d68ee6c-358e-4fe9-80c1-fc88ed5660eb
+	fromColumn: 'Quality Evaluations'.'Evaluation Date'
+	toColumn: Date.Date
+
+relationship 358ec005-48b1-4bac-a5a3-5fb70ad452f0
+	fromColumn: 'Rule Coverage'.'Entity Key'
+	toColumn: Entity.'Entity Key'
+
+relationship 38c8027c-f829-4bae-8319-70ad159e966e
+	fromColumn: 'Rule Coverage'.'Rule Key'
+	toColumn: Rule.'Rule Key'

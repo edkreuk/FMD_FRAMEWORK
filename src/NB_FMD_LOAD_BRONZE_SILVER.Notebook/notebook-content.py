@@ -335,6 +335,59 @@ dfDataChanged=handle_cleansing_functions(dfDataChanged,cleansing_rules)
 # META   "language_group": "synapse_pyspark"
 # META }
 
+# MARKDOWN ********************
+
+# ### Perform Data Quality checks
+# Rules are configured in `integration.SilverLayerDataQualityRule` (Severity: Warn / Quarantine / Fail).
+
+# CELL ********************
+
+%run NB_FMD_DQ_SILVER
+
+# METADATA ********************
+
+# META {
+# META   "language": "python",
+# META   "language_group": "synapse_pyspark"
+# META }
+
+# CELL ********************
+
+SP_GET_DQ_RULE = "[execution].[sp_GetSilverDataQualityRule]"
+SP_AUDIT_DQ = "[logging].[sp_AuditDataQuality]"
+
+dq_response = execute_with_outputs(SP_GET_DQ_RULE, driver, connstring, database, SilverLayerEntityId=SilverLayerEntityId)
+dq_rules = dq_response["result_sets"][0] if dq_response["result_sets"] else []
+
+dfDataChanged, dfQuarantine, dq_results = run_data_quality_rules(dfDataChanged, dq_rules)
+
+log_data_quality_results(
+    dq_results, execute_with_outputs, SP_AUDIT_DQ, driver, connstring, database,
+    WorkspaceGuid=SourceWorkspace,
+    PipelineRunGuid=PipelineRunGuid,
+    NotebookGuid=NotebookExecutionId,
+    SilverLayerEntityId=SilverLayerEntityId,
+)
+
+failed_dq = [r for r in dq_results if r["status"] == "Failed"]
+if failed_dq:
+    error_message = "; ".join(f"{r['rule']['RuleName']} ({r['failed_rows']} rows)" for r in failed_dq)
+    execute_with_outputs(SP_AUDIT_NOTEBOOK, driver, connstring, database, **audit_params,
+                         LogData=json.dumps({"Action": "Error", "ErrorMessage": f"Data quality failed: {error_message}"[:500]}),
+                         LogType="EndNotebookActivity")
+    raise Exception(f"Data quality check failed: {error_message}")
+
+if dfQuarantine is not None and dfQuarantine.limit(1).count() > 0:
+    dfQuarantine.write.format("delta").mode("append").option("mergeSchema", "true").save(f"{target_data_path}_DQ_Quarantine")
+    print(f"Quarantined rows written to {target_data_path}_DQ_Quarantine")
+
+# METADATA ********************
+
+# META {
+# META   "language": "python",
+# META   "language_group": "synapse_pyspark"
+# META }
+
 # CELL ********************
 
 non_key_columns = [column for column in dfDataChanged.columns if column not in ('HashedPKColumn','HashedNonKeyColumns')]

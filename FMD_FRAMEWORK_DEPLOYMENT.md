@@ -109,7 +109,14 @@ lakehouse_schema_enabled = True           # Set to True if you want to use the l
 
 driver = '{ODBC Driver 18 for SQL Server}'# Change this if you use a different driver
 overwrite_variable_library = True         # By default the Library is overwritten, change this to "False" if you have custom changes
+deploy_data_pipelines = True              # Nothing will be updated, only the process is faster. For new deployments always set to True
+deploy_notebooks = True                   # Nothing will be updated, only the process is faster. For new deployments always set to True
 ```
+
+Workspace icon assignment requires workspace Admin permissions. `NB_UTILITIES_SETUP_FMD` contains the metadata, icon preview, and image-conversion helpers used by both setup notebooks. Icon updates poll asynchronous operations for up to 20 minutes and raise failures instead of silently continuing.
+
+With `load_demo_data = True`, setup registers and creates the `in.customer` and WideWorldImporters `demo_Purchasing.PurchaseOrders` demo tables. The purchase-order sample includes intentional bad records; run `demodata/SilverDataQualityRules_demo_PurchaseOrders.sql` against `SQL_FMD_FRAMEWORK` to register rules that demonstrate quarantine and warning results. See `demodata/demo_Purchasing_PurchaseOrders.csv` for the sample rows.
+
 **Keyvault settings**  
 For future use.
 ```python
@@ -261,6 +268,40 @@ folder_prefix = ""
 
 Execute the **notebook** to apply your configuration and deploy the framework.
 
+### Silver data quality reporting
+
+The setup notebook also deploys the **SM_FMD_DATA_QUALITY** semantic model and **FMD Data Quality** Power BI report into the configuration workspace, after deploying the database. The report has three pages: estate overview, quality trends, and entity/rule detail. It covers Silver entities registered in this framework, not all data in the tenant.
+
+Every report page uses the FMD cover as wallpaper behind a teal (`#0F766E`) canvas at 30% transparency, with an enlarged upper-left logo. Labels use at least 14 pt and secondary text/status accents use mid navy (`#0B2A4A`).
+
+Configure these settings in `NB_SETUP_FMD.ipynb`:
+
+```python
+deploy_data_quality_reporting = True
+```
+
+The model uses DirectQuery against five `reporting.vw_DataQuality*` views in `SQL_FMD_FRAMEWORK`; setup substitutes the actual provisioned SQL server and database, not their display-name aliases. No passwords, tokens, or environment-specific source IDs are stored in the model or report.
+
+**Connection prerequisites and first deployment**
+
+Reporting deployment needs only the provisioned SQL server and database name: it does not require a connection ID, discover or create cloud connections, or explicitly bind the model to a connection. Fabric manages the model's source connection.
+
+The deploying identity needs workspace Contributor access. After deployment, check the semantic model's **Settings > Gateway and cloud connections** and configure credentials if Fabric requires them. The identity used to query SQL needs `SELECT` on the reporting views. Service principals and managed identities also require the applicable tenant settings and supported authentication. Setup neither creates reporting credentials nor grants SQL access.
+
+**Deployment and upgrades**
+
+Setup creates or updates the model first with the actual SQL server and database, then creates or updates the report with the actual model ID and verifies the report's model reference. Reruns preserve the existing item IDs. Duplicate item names/types, permission errors, and failed asynchronous operations stop deployment instead of silently omitting reporting. Deployment does not verify SQL credentials or successful query execution: open the report and confirm live results after setup.
+
+The local Power BI project is `src\RPT_FMD_DATA_QUALITY.pbip`, bound to the colocated `SM_FMD_DATA_QUALITY.SemanticModel` folder. Its SQL parameters contain deliberate deployment placeholders; replace them with a development database when opening the model locally. Setup replaces them only in its deployment payload.
+
+**Reading and sharing the report**
+
+Estate overview separates current rule coverage from latest recorded observations. A rule with no results is shown as **Never Evaluated**, not healthy. Latest results are per entity/rule across all history, not proof that a complete pipeline run succeeded; conflicting observations at the latest timestamp are **Ambiguous**.
+
+Date filters affect historical evaluations, not the current configuration/latest-observation snapshot. Timestamps use **database time**. Row-rule checks and violations count a record once per evaluated rule, not distinct records. Table-level `row_count` breaches are shown separately and excluded from row-rate calculations. Invalid counters and unknown statuses are exposed as audit-data issues, and corrupt audit rows cannot contribute to the pass-rate numerator. Historical detail preserves the logged status even when an audit-data issue makes the observation unreliable. Repeated identical audit rows retain their recorded evaluation count.
+
+The model does not add row-level security or inherit each viewer's source-system permissions. Restrict its audience appropriately: entity names, rule configuration, and audit details can be sensitive. Grant report/model access through the configuration workspace or a Power BI app, and grant Build permission only to users who need to create their own reports.
+
 ### Schedule group upgrades
 
 Redeploy the framework database and pipelines together using `NB_SETUP_FMD.ipynb`. The updated DACPAC creates `integration.ScheduleGroup` and `integration.ScheduleGroupEntity`, updates `execution.vw_LoadSourceToLandingzone`, and runs this initialization automatically after schema deployment:
@@ -295,7 +336,7 @@ Lookup filtering can be checked locally with `python -m unittest discover -s tes
 
 ---
 
-Check out the [wiki](https://github.com/edkreuk/FMD_FRAMEWORK/wiki) for more information and detailed guidance on using the FMD Framework and how to load demo data.
+Check out the [FMD Framework](https://fmd-framework-documentation.vercel.app/) documentation for more information and detailed guidance on using the FMD Framework and how to load demo data.
 
 
 

@@ -35,7 +35,7 @@
 #     "parameters": {"param1" : "abc", "param2" : "123"}}
 # ]
 # ```
-# More info https://github.com/edkreuk/FMD_FRAMEWORK/wiki/Data-Cleansing
+# More info https://fmd-framework-documentation.vercel.app/docs/reference/data-cleansing
 # 
 # 
 # ## Custom functions

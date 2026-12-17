@@ -43,15 +43,15 @@ The FMD Framework is built on top of core **Microsoft Fabric** capabilities:
 
 The FMD Framework uses a modular architecture that separates data, code, and orchestration for enhanced security and manageability.
 
-- **[Workspace architecture](https://github.com/edkreuk/FMD_FRAMEWORK/wiki/Workspace-architecture)**
-- **[Medallion architecture](https://github.com/edkreuk/FMD_FRAMEWORK/wiki/Medallion-architecture)**
-- **[Supported data sources](https://github.com/edkreuk/FMD_FRAMEWORK/wiki/Supported-data-sources)**
-- **[Data Cleansing](https://github.com/edkreuk/FMD_FRAMEWORK/wiki/Data-Cleansing)**
-- **[Logging and auditing](https://github.com/edkreuk/FMD_FRAMEWORK/wiki/Logging-and-auditing)**  
-- **[Variable Library](https://github.com/edkreuk/FMD_FRAMEWORK/wiki/Variable-Library)**
-- **[Data Pipelines and Notebooks](https://github.com/edkreuk/FMD_FRAMEWORK/wiki/Data-Pipelines-and-Notebooks)**
-- **[Taskflow orchestration](https://github.com/edkreuk/FMD_FRAMEWORK/wiki/Taskflow)**
-- **[Business Domains](https://github.com/edkreuk/FMD_FRAMEWORK/wiki/Business-Domains)**
+- **[Workspace architecture](https://fmd-framework-documentation.vercel.app/docs/explanation/architecture)**
+- **[Medallion architecture](https://fmd-framework-documentation.vercel.app/docs/explanation/architecture)**
+- **[Supported data sources](https://fmd-framework-documentation.vercel.app/docs/reference/supported-sources)**
+- **[Data Cleansing](https://fmd-framework-documentation.vercel.app/docs/reference/data-cleansing)**
+- **[Logging and auditing](https://fmd-framework-documentation.vercel.app/docs/reference/logging-and-auditing)**  
+- **[Variable Library](https://fmd-framework-documentation.vercel.app/docs/reference/variable-libraries)**
+- **[Data Pipelines and Notebooks](https://fmd-framework-documentation.vercel.app/docs/reference/pipelines)**
+- **[Taskflow orchestration](https://fmd-framework-documentation.vercel.app/docs/explanation/architecture)**
+- **[Business Domains](https://fmd-framework-documentation.vercel.app/docs/explanation/business-domains)**
 
 ## Deployment and getting started
 
@@ -62,7 +62,7 @@ To get started:
 3. Configure the deployment parameters as per your environment.
 4. Deploy the FMD Framework using the provided deployment scripts.
 5. Import the taskflow and configure your workspaces as recommended.
-6. Refer to **[wiki](https://github.com/edkreuk/FMD_FRAMEWORK/wiki)** for data model, pipelines, and logging.
+6. Refer to the **[FMD Framework documentation](https://fmd-framework-documentation.vercel.app/)** for data model, pipelines, and logging.
 
 ### Pipeline schedule group parameter
 
@@ -81,16 +81,15 @@ Review the **[Business Domain Deployment Framework Deployment Guide](./FMD_BUSIN
 
 | Resource | Description |
 |----------|-------------|
-| **[FMD Integration Framework reference](https://github.com/edkreuk/FMD_FRAMEWORK/wiki/Data-Integration)** |Overview on how to add sources and demo data to the FMD Framework |
-| **[FMD Data Model reference](https://github.com/edkreuk/FMD_FRAMEWORK/wiki/Data-Model)** | Overview of the data model used in the FMD Framework |
-| **[Configure and load demo data](https://github.com/edkreuk/FMD_FRAMEWORK/wiki/Data-Integration#configure-and-load-bulk-data-into-the-fmd-framework)** | Instructions for loading demo data into the FMD Framework |
+| **[FMD Integration Framework reference](https://fmd-framework-documentation.vercel.app/docs/how-to/add-an-entity)** |Overview on how to add sources and demo data to the FMD Framework |
+| **[FMD Data Model reference](https://fmd-framework-documentation.vercel.app/docs/reference/data-model)** | Overview of the data model used in the FMD Framework |
+| **[Configure and load demo data](https://fmd-framework-documentation.vercel.app/docs/how-to/add-an-entity)** | Instructions for loading demo data into the FMD Framework |
 
 ## Troubleshooting
-[Troubleshooting](https://github.com/edkreuk/FMD_FRAMEWORK/wiki/Troubleshooting)
+[Troubleshooting](https://fmd-framework-documentation.vercel.app/docs/how-to/diagnose-a-failed-load)
 
 ## 📚 Documentation
 Full overview & tutorials: https://erwindekreuk.com/fmd-framework/
-| **[FMD Integration Framework reference](https://github.com/edkreuk/FMD_FRAMEWORK/wiki/Data-Integration)** | Overview on how to add sources and demo data to the FMD Framework |
 ## 📦 Use Cases
 - Enterprise‑grade ingestion frameworks  
 - Reusable ingestion + transformation patterns  
