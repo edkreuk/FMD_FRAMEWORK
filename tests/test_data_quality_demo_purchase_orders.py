@@ -65,6 +65,9 @@ class PurchaseOrderDemoTests(unittest.TestCase):
         self.assertIn("SourceSchema = 'demo_Purchasing' and SourceName = 'PurchaseOrders'",
                       self.setup_code)
         self.assertIn("@PrimaryKeys = 'PurchaseOrderID'", self.setup_code)
+        self.assertIn("demodata/SilverDataQualityRules_demo_PurchaseOrders.sql", self.setup_code)
+        self.assertLess(self.setup_code.index("demo_sql_deployment[\"queries_stored_procedures\"]):"),
+                        self.setup_code.index("SilverDataQualityRules_demo_PurchaseOrders.sql"))
         self.assertNotIn("def create_demo_data_table", self.setup_code)
         self.assertIn("%run NB_UTILITIES_SETUP_FMD", self.setup_code)
         self.assertIn("create_demo_data_table(", self.setup_code)
