@@ -1,4 +1,4 @@
-    CREATE    PROCEDURE [execution].[sp_UpsertLandingZoneEntityLastLoadValue] (
+CREATE PROCEDURE [execution].[sp_UpsertLandingZoneEntityLastLoadValue] (
         @LandingzoneEntityId BIGINT,
         @LastLoadValue VARCHAR(50)
         )

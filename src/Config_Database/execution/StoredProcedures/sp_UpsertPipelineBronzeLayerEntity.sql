@@ -1,7 +1,4 @@
-
-
-
-    CREATE PROCEDURE [execution].[sp_UpsertPipelineBronzeLayerEntity] (
+CREATE PROCEDURE [execution].[sp_UpsertPipelineBronzeLayerEntity] (
         @BronzeLayerEntityId BIGINT,
         @SchemaName NVARCHAR(300),
         @TableName NVARCHAR(300),

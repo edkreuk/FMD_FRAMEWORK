@@ -1,5 +1,4 @@
-
-    CREATE PROCEDURE [execution].[sp_GetSilverCleansingRule](
+CREATE PROCEDURE [execution].[sp_GetSilverCleansingRule](
          @SilverLayerEntityId INT
 )
 

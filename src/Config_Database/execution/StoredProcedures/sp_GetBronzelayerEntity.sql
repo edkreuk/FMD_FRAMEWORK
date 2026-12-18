@@ -1,5 +1,4 @@
-
-    CREATE PROCEDURE [execution].[sp_GetBronzelayerEntity] 
+CREATE PROCEDURE [execution].[sp_GetBronzelayerEntity] 
     (    @WorkspaceId UNIQUEIDENTIFIER  
     )
 	WITH EXECUTE AS CALLER

@@ -1,5 +1,4 @@
-
-    CREATE PROCEDURE [execution].[sp_GetBronzeCleansingRule](
+CREATE PROCEDURE [execution].[sp_GetBronzeCleansingRule](
          @BronzeLayerEntityId INT
 )
 
