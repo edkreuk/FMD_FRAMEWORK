@@ -47,7 +47,8 @@ demo_tables = [
     ('demo_Sales_Orders.csv', 'demo_Sales', 'Orders'),
 ]
 
-onelake_endpoint = notebookutils.conf.get('trident.onelake.endpoint')
+
+onelake_endpoint = 'onelake.dfs.fabric.microsoft.com/'
 
 for file_name, schema_name, table_name in demo_tables:
     url = (f'https://raw.githubusercontent.com/{repo_owner}/{repo_name}/'
