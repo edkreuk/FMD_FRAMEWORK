@@ -143,6 +143,44 @@ class CleansingDeploymentTests(unittest.TestCase):
         self.assertLess(calls[0].index("server, database_name=deploy_item("),
                         calls[0].index("deploy_data_cleansing_reporting_items("))
 
+    def test_manifest_items_match_artifact_logical_ids_and_are_not_deployed_twice(self):
+        manifest = json.loads((ROOT / "config" / "item_deployment.json").read_text(encoding="utf-8"))
+        for folder in ("SM_FMD_DATA_CLEANSING.SemanticModel", "RPT_FMD_DATA_CLEANSING.Report"):
+            metadata = json.loads((ROOT / "src" / folder / ".platform").read_text(encoding="utf-8"))
+            items = [item for item in manifest if item["name"] == folder]
+            self.assertEqual(len(items), 1)
+            self.assertEqual(items[0]["id"], metadata["config"]["logicalId"])
+            self.assertEqual(items[0]["type"], metadata["metadata"]["type"])
+
+        notebook = json.loads((ROOT / "setup" / "NB_SETUP_FMD.ipynb").read_text(encoding="utf-8"))
+        cells = ["".join(c.get("source", [])) for c in notebook["cells"]]
+        sql_cell = next(c for c in cells if "data_cleansing_reporting = deploy_data_cleansing_reporting_items(" in c)
+        item_cells = [next(c for c in cells if f"if it['type'] in ('{kind}')" in c)
+                      for kind in ("SemanticModel", "Report")]
+        for enabled in (True, False):
+            with self.subTest(reporting_enabled=enabled):
+                generic = Mock(return_value=("sql.fabric", "actual-database"))
+                cleansing = Mock()
+                namespace = dict(
+                    item_deployment=manifest, data_deployment=[{"type": "SQLDatabase"}],
+                    configuration={"workspace": {"name": "CONFIG"}, "DatabaseName": "SQL_ALIAS"},
+                    environment={"environment_name": "config"}, mapping_table=[], tasks=[],
+                    lakehouse_schema_enabled=True, deploy_data_cleansing_reporting=enabled,
+                    variable_parameters={"fmd_config_workspace_guid": "workspace-id"},
+                    deploy_item=generic, deploy_data_cleansing_reporting_items=cleansing)
+                exec(sql_cell, namespace)
+                for cell in item_cells:
+                    exec(cell, namespace)
+                self.assertEqual(cleansing.call_count, int(enabled))
+                self.assertEqual(
+                    [call.kwargs["name"] if "name" in call.kwargs else call.args[1]
+                     for call in generic.call_args_list],
+                    ["SQL_ALIAS.SQLDatabase", "SM_FMD_DATA_QUALITY.SemanticModel",
+                     "RPT_FMD_DATA_QUALITY.Report"])
+                if enabled:
+                    self.assertEqual(cleansing.call_args.kwargs["server"], "sql.fabric")
+                    self.assertEqual(cleansing.call_args.kwargs["database"], "actual-database")
+
 
 if __name__ == "__main__":
     unittest.main()
