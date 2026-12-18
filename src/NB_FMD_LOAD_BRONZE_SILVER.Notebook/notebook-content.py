@@ -299,12 +299,7 @@ if cleansing_rules == "":
 # CELL ********************
 
 CleansingRules=execute_with_outputs(SP_GET_CLEANSING_RULE, driver, connstring, database, SilverLayerEntityId=SilverLayerEntityId)
-rules_str = None
-# Extract the string
 rules_str = CleansingRules["result_sets"][0][0]["CleansingRules"]
-if rules_str != None :
-# Convert JSON text → Python dict/list
-    cleansing_rules = json.loads(rules_str)
 
 # METADATA ********************
 
@@ -326,7 +321,16 @@ if rules_str != None :
 
 # CELL ********************
 
-dfDataChanged=handle_cleansing_functions(dfDataChanged,cleansing_rules)
+dfDataChanged = handle_cleansing_functions(
+    dfDataChanged, rules_str,
+    audit_fn=lambda **params: execute_with_outputs(
+        "[logging].[sp_AuditCleansing]", driver, connstring, database, **params),
+    WorkspaceGuid=SourceWorkspace,
+    PipelineRunGuid=PipelineRunGuid,
+    NotebookGuid=NotebookExecutionId,
+    EntityLayer=EntityLayer,
+    EntityId=SilverLayerEntityId,
+)
 
 # METADATA ********************
 

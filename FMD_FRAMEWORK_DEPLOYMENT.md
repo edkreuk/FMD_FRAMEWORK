@@ -302,6 +302,28 @@ Date filters affect historical evaluations, not the current configuration/latest
 
 The model does not add row-level security or inherit each viewer's source-system permissions. Restrict its audience appropriately: entity names, rule configuration, and audit details can be sensitive. Grant report/model access through the configuration workspace or a Power BI app, and grant Build permission only to users who need to create their own reports.
 
+### Data cleansing logging and reporting
+
+Bronze and Silver loaders record each attempted cleansing rule through `logging.sp_AuditCleansing` into `logging.CleansingExecution`. Each row includes the configured function, columns and parameters, immutable rule snapshot/hash, ordinal, layer/entity, run context, status, invocation duration and immediate error details. Retries remain separate attempts. This is execution-only auditing: it does not collect source records, before/after values or changed-row counts, and it adds no Spark actions solely for logging.
+
+**Applied** means the function returned a DataFrame, not that deferred Spark evaluation or the eventual table write succeeded. **Error** means an immediate configuration or invocation failure; subsequent Spark failures remain in the existing notebook/pipeline logs. Duration excludes audit serialization/SQL logging and downstream Spark work. Invalid configuration now fails explicitly instead of skipping an invalid rule; an unparseable top-level configuration is recorded with ordinal `0`. If audit persistence fails, a successful invocation fails explicitly; an already-failing rule keeps its original exception and adds the audit failure as diagnostic context.
+
+Deploy the updated SQL database and both loader/cleansing notebooks together. Existing callers of `handle_cleansing_functions` can omit the optional audit callback and retain its DataFrame return contract. Empty cleansing configurations produce no audit attempts.
+
+Setup can also create or update **SM_FMD_DATA_CLEANSING** and **FMD Data Cleansing** in the configuration workspace:
+
+```python
+deploy_data_cleansing_reporting = True
+```
+
+This setting controls reporting deployment only; it does not disable loader auditing. The DirectQuery model reads four `reporting.vw_Cleansing*` views with Entity, Rule and Date dimensions. The report provides **Cleansing overview**, **Cleansing trends**, and **Entity and rule detail** pages with synchronized date/layer slicers and function/status/run filters in the filter pane. Application rate is Applied attempts divided by all attempts, not a data-quality score or overall pipeline-success rate. No attempts produces a blank rate; an all-error selection produces zero. Timestamps follow database time; totals include repeated attempts. Missing/deleted entities and changed rule snapshots remain visible.
+
+Setup substitutes the provisioned SQL server/database in the deployment payload, creates or updates the model before the report, preserves existing item IDs and verifies the report's model reference. Duplicate matching items, permission errors, failed asynchronous operations and binding mismatches stop reporting deployment. It does not configure SQL credentials or verify live queries.
+
+The deploying identity needs workspace Contributor access. The loader's SQL identity needs `EXECUTE` on `logging.sp_AuditCleansing`; the reporting source identity needs `SELECT` on the four reporting views. Configure credentials under the semantic model's **Settings > Gateway and cloud connections** if required by Fabric. Setup does not grant these permissions. No row-level security is added, and source-system permissions are not inherited: limit model/report access appropriately, because configuration parameters and error text can be sensitive. Grant Build permission only when required.
+
+For local development, open `src\RPT_FMD_DATA_CLEANSING.pbip`, bound to the colocated semantic model. Replace its deliberate SQL source placeholders with a development database before querying locally. Keep production credentials and environment-specific values out of source control. After deployment, open all three pages and verify live data and filters in the development workspace before sharing the report.
+
 ### Schedule group upgrades
 
 Redeploy the framework database and pipelines together using `NB_SETUP_FMD.ipynb`. The updated DACPAC creates `integration.ScheduleGroup` and `integration.ScheduleGroupEntity`, updates `execution.vw_LoadSourceToLandingzone`, and runs this initialization automatically after schema deployment:

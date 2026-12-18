@@ -23,11 +23,11 @@ def walk(value):
             yield from walk(child)
 
 
-def model_objects():
+def model_objects(model=MODEL):
     objects = {}
-    for path in (MODEL / "definition" / "tables").glob("*.tmdl"):
+    for path in (model / "definition" / "tables").glob("*.tmdl"):
         text = path.read_text(encoding="utf-8")
-        table = re.search(r"^table (?:'((?:[^']|'')+)'|([^\r\n]+))", text)
+        table = re.search(r"^table (?:'((?:[^']|'')+)'|([^\r\n]+))", text, re.MULTILINE)
         name = (table[1] or table[2]).replace("''", "'").strip()
         objects[name] = {"Column": set(), "Measure": set()}
         for kind, quoted, plain in re.findall(

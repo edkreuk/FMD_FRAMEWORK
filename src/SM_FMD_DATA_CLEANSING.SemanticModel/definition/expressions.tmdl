@@ -1,0 +1,3 @@
+expression SqlServer = "FMD_SQL_SERVER_PLACEHOLDER" meta [IsParameterQuery=true, Type="Text", IsParameterQueryRequired=true]
+
+expression SqlDatabase = "FMD_SQL_DATABASE_PLACEHOLDER" meta [IsParameterQuery=true, Type="Text", IsParameterQueryRequired=true]

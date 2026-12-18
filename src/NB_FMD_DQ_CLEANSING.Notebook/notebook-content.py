@@ -172,41 +172,78 @@ def normalize_cleansing_rules(cleansing_rules):
 
 # CELL ********************
 
-def handle_cleansing_functions(df: DataFrame, cleansing_rules):
-    cleansing_rules = normalize_cleansing_rules(cleansing_rules)
+def handle_cleansing_functions(df: DataFrame, cleansing_rules, audit_fn=None, **audit_context):
+    """Apply rules in order; optional auditing records invocation, not lazy Spark execution."""
+    import hashlib
+    import json
+    from time import perf_counter
 
-    for rule in cleansing_rules:
-        function = rule.get("function")
-        if not function:
-            print(f"'function' missing in: {rule}")
-            continue
-
-        parameters = rule.get("parameters")
-        if parameters is None:
-            parameters = {}
-        elif not isinstance(parameters, dict):
-            raise TypeError(
-                f"'parameters' must be a dict for function '{function}' (got {type(parameters).__name__})"
+    def audit(rule, ordinal, status, started, error=None, snapshot=None):
+        if audit_fn is None:
+            return
+        duration_ms = int((perf_counter() - started) * 1000)
+        try:
+            if snapshot is None:
+                snapshot = json.dumps(rule, sort_keys=True, ensure_ascii=True, separators=(",", ":"))
+            configured = json.loads(snapshot)
+            parameters = configured.get("parameters") if isinstance(configured, dict) else None
+            function = configured.get("function") if isinstance(configured, dict) else None
+            columns = configured.get("columns") if isinstance(configured, dict) else None
+            audit_fn(
+                **audit_context,
+                RuleOrdinal=ordinal,
+                ConfigurationHash=hashlib.sha256(snapshot.encode("utf-8")).hexdigest(),
+                RuleJson=snapshot,
+                FunctionName=str(function)[:200] if function is not None else None,
+                ConfiguredColumns=columns if isinstance(columns, str) else None,
+                Parameters=json.dumps(parameters, sort_keys=True, ensure_ascii=True),
+                Status=status,
+                DurationMs=duration_ms,
+                Details=str(error)[:8000] if error is not None else None,
             )
-        columns_raw = rule.get("columns")
+        except Exception as audit_error:
+            message = f"Cleansing audit logging failed for rule {ordinal}: {audit_error}"
+            if error is None:
+                raise RuntimeError(message) from audit_error
+            print(message)
+            error.add_note(message)
 
-        columns = (
-            [c.strip() for c in columns_raw.split(";") if c.strip()]
-            if columns_raw else []
-        )
+    started = perf_counter()
+    try:
+        rules = normalize_cleansing_rules(cleansing_rules)
+    except (TypeError, ValueError) as error:
+        audit(cleansing_rules, 0, "Error", started, error)
+        raise
 
-        print(
-            f"\nFunction: {function}"
-            f"\nParameters: {parameters}"
-            f"\nColumns: {columns}"
-        )
-
-        df = dynamic_call_cleansing_function(
-            df,
-            function,
-            columns,
-            parameters
-        )
+    for ordinal, rule in enumerate(rules, start=1):
+        started = perf_counter()
+        snapshot = None
+        try:
+            if audit_fn is not None:
+                snapshot = json.dumps(rule, sort_keys=True, ensure_ascii=True, separators=(",", ":"))
+            function = rule.get("function")
+            if not isinstance(function, str) or not function.strip():
+                raise ValueError(f"'function' must be a non-empty string in rule {ordinal}.")
+            parameters = rule.get("parameters")
+            if parameters is None:
+                parameters = {}
+            elif not isinstance(parameters, dict):
+                raise TypeError(
+                    f"'parameters' must be a dict for function '{function}' (got {type(parameters).__name__})"
+                )
+            columns_raw = rule.get("columns")
+            if columns_raw is not None and not isinstance(columns_raw, str):
+                raise TypeError(f"'columns' must be a semicolon-separated string for function '{function}'.")
+            columns = [c.strip() for c in (columns_raw or "").split(";") if c.strip()]
+            started = perf_counter()
+            result = dynamic_call_cleansing_function(df, function, columns, parameters)
+            if not isinstance(result, DataFrame):
+                raise TypeError(f"Function '{function}' must return a DataFrame.")
+        except Exception as error:
+            audit(rule, ordinal, "Error", started, error, snapshot)
+            raise
+        audit(rule, ordinal, "Applied", started, snapshot=snapshot)
+        df = result
 
     return df
 

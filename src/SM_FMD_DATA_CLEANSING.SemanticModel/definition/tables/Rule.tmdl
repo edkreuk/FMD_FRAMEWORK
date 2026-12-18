@@ -1,0 +1,38 @@
+/// One entity/layer/rule-ordinal/configuration snapshot, not the current configuration of a historical rule.
+table Rule
+
+	column 'Rule Key'
+		dataType: string
+		isHidden
+		summarizeBy: none
+		sourceColumn: Rule Key
+
+	column Function
+		dataType: string
+		summarizeBy: none
+		sourceColumn: Function
+
+	column 'Rule Ordinal'
+		dataType: int64
+		summarizeBy: none
+		sourceColumn: Rule Ordinal
+
+	column 'Configuration Hash'
+		dataType: string
+		isHidden
+		summarizeBy: none
+		sourceColumn: Configuration Hash
+
+	column 'Rule Configuration'
+		dataType: string
+		summarizeBy: none
+		sourceColumn: Rule Configuration
+
+	partition Rule = m
+		mode: directQuery
+		source =
+				let
+				    Source = Sql.Database(SqlServer, SqlDatabase),
+				    Data = Source{[Schema="reporting", Item="vw_CleansingRule"]}[Data]
+				in
+				    Data

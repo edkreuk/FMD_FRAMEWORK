@@ -1,0 +1,120 @@
+/// One persisted cleansing rule attempt per entity, layer and notebook execution. Retries remain separate.
+table 'Cleansing Executions'
+
+	/// Persisted rule attempts, including errors and retries. Blank when no attempts match.
+	measure 'Rule Applications' = COUNTROWS ( 'Cleansing Executions' )
+		formatString: #,0
+		displayFolder: Applications
+
+	/// Functions that returned a DataFrame. Does not certify downstream Spark execution or writes.
+	measure 'Applied Applications' = CALCULATE ( [Rule Applications], KEEPFILTERS ( 'Cleansing Executions'[Status] = "Applied" ) )
+		formatString: #,0
+		displayFolder: Applications
+
+	/// Immediate function or configuration errors, not failures of deferred Spark execution.
+	measure 'Error Applications' = CALCULATE ( [Rule Applications], KEEPFILTERS ( 'Cleansing Executions'[Status] = "Error" ) )
+		formatString: #,0
+		displayFolder: Applications
+
+	/// Share of attempts returning a DataFrame. Blank without attempts; not a data quality or write-success score.
+	measure 'Application Rate (%)' = VAR Total = [Rule Applications] RETURN IF ( NOT ISBLANK ( Total ), DIVIDE ( COALESCE ( [Applied Applications], 0 ), Total ) )
+		formatString: 0.0%
+		displayFolder: Applications
+
+	/// Average function invocation duration in milliseconds, excluding subsequent lazy Spark execution.
+	measure 'Average Invocation Duration (ms)' = AVERAGE ( 'Cleansing Executions'[Duration (ms)] )
+		formatString: #,0.0
+		displayFolder: Invocation
+
+	/// Most recent recorded attempt in the selection, in database local time.
+	measure 'Last Recorded Application' = MAX ( 'Cleansing Executions'[Application Time] )
+		formatString: yyyy-mm-dd hh:mm:ss
+		displayFolder: Applications
+
+	column 'Execution Id'
+		dataType: int64
+		summarizeBy: none
+		sourceColumn: Execution Id
+
+	column 'Entity Key'
+		dataType: string
+		isHidden
+		summarizeBy: none
+		sourceColumn: Entity Key
+
+	column 'Rule Key'
+		dataType: string
+		isHidden
+		summarizeBy: none
+		sourceColumn: Rule Key
+
+	column 'Application Date'
+		dataType: dateTime
+		isHidden
+		formatString: yyyy-mm-dd
+		summarizeBy: none
+		sourceColumn: Application Date
+
+	column 'Application Time'
+		dataType: dateTime
+		formatString: yyyy-mm-dd hh:mm:ss
+		summarizeBy: none
+		sourceColumn: Application Time
+
+	column 'Rule Ordinal'
+		dataType: int64
+		summarizeBy: none
+		sourceColumn: Rule Ordinal
+
+	column 'Configured Columns'
+		dataType: string
+		summarizeBy: none
+		sourceColumn: Configured Columns
+
+	column Parameters
+		dataType: string
+		summarizeBy: none
+		sourceColumn: Parameters
+
+	/// Applied means a DataFrame was returned; Error means an immediate invocation or configuration error.
+	column Status
+		dataType: string
+		summarizeBy: none
+		sourceColumn: Status
+
+	/// Function call elapsed time only, not subsequent Spark execution.
+	column 'Duration (ms)'
+		dataType: int64
+		formatString: #,0
+		summarizeBy: none
+		sourceColumn: Duration (ms)
+
+	column 'Pipeline Run'
+		dataType: string
+		summarizeBy: none
+		sourceColumn: Pipeline Run
+
+	column 'Notebook Run'
+		dataType: string
+		summarizeBy: none
+		sourceColumn: Notebook Run
+
+	column 'Workspace Guid'
+		dataType: string
+		isHidden
+		summarizeBy: none
+		sourceColumn: Workspace Guid
+
+	column Details
+		dataType: string
+		summarizeBy: none
+		sourceColumn: Details
+
+	partition 'Cleansing Executions' = m
+		mode: directQuery
+		source =
+				let
+				    Source = Sql.Database(SqlServer, SqlDatabase),
+				    Data = Source{[Schema="reporting", Item="vw_CleansingExecution"]}[Data]
+				in
+				    Data
