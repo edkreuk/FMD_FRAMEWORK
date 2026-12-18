@@ -117,6 +117,8 @@ Workspace icon assignment requires workspace Admin permissions. `NB_UTILITIES_SE
 
 With `load_demo_data = True`, setup registers and creates the `in.customer` and WideWorldImporters `demo_Purchasing.PurchaseOrders` demo tables. The purchase-order sample includes intentional bad records; run `demodata/SilverDataQualityRules_demo_PurchaseOrders.sql` against `SQL_FMD_FRAMEWORK` to register rules that demonstrate quarantine and warning results. See `demodata/demo_Purchasing_PurchaseOrders.csv` for the sample rows.
 
+It also creates `demo_Sales.Orders`, a 12-row synthetic sample matching WideWorldImporters `Sales.Orders` (sales order headers). Setup registers its Bronze/Silver cleansing rules from `demodata/CleansingRules_demo_Sales_Orders.sql`. See **Sales order cleansing demo** below for generating report observations.
+
 **Keyvault settings**  
 For future use.
 ```python
@@ -325,6 +327,20 @@ Setup substitutes the provisioned SQL server/database in the deployment payload,
 The deploying identity needs workspace Contributor access. The loader's SQL identity needs `EXECUTE` on `logging.sp_AuditCleansing`; the reporting source identity needs `SELECT` on the four reporting views. Configure credentials under the semantic model's **Settings > Gateway and cloud connections** if required by Fabric. Setup does not grant these permissions. No row-level security is added, and source-system permissions are not inherited: limit model/report access appropriately, because configuration parameters and error text can be sensitive. Grant Build permission only when required.
 
 For local development, open `src\RPT_FMD_DATA_CLEANSING.pbip`, bound to the colocated semantic model. Replace its deliberate SQL source placeholders with a development database before querying locally. Keep production credentials and environment-specific values out of source control. After deployment, open all three pages and verify live data and filters in the development workspace before sharing the report.
+
+### Sales order cleansing demo
+
+The companion `demodata\demo_Sales_Orders.csv` uses the 16 columns of WideWorldImporters `Sales.Orders`, not AdventureWorks `Sales.SalesOrderHeader`. Values are invented demo data, with mixed case, surrounding/repeated spaces, blank text, missing flags and raw ISO date/timestamp strings. Order IDs are unique so the sample can pass Bronze's primary-key checks.
+
+1. Deploy this revision with `load_demo_data = True` and `deploy_data_cleansing_reporting = True`. Set the setup notebook's repository `branch` to the branch containing these demo assets when testing before merge. Setup creates the source Delta table and registers its entities, five Bronze rules and two Silver rules. It does not run the ingestion pipelines automatically.
+2. Run `PL_FMD_LOAD_ALL` in the development CODE workspace with `ScheduleGroupName = Demo Sales Cleansing` and the matching `Data_WorkspaceGuid`. The script adds only this sales entity to that group, avoiding the purchase-order sample's intentional duplicate-key failure. Other work already queued in the workspace can still be processed; use an isolated development environment.
+3. Open **FMD Data Cleansing**, select the `demo_Sales.Orders` entity and the current application date, then inspect both layers. The first successful pass records seven **Applied** rule invocations, not seven observations per input row. Bronze uppercases purchase-order references, trims/collapses spaces, converts blank text to null, fills text defaults and parses dates/timestamps. Silver title-cases comments/delivery instructions and defaults a missing backorder flag to `0`. Compare Landing Zone, Bronze and Silver data to show the actual value changes; record values are not copied into the report.
+
+Once setup has registered the sales entity, `demodata\CleansingRules_demo_Sales_Orders.sql` can also be rerun manually in `SQL_FMD_FRAMEWORK`. The script replaces only this demo's rule lists and preserves schedule-group membership on reruns. If multiple demo environments share the database, set its `@DataWorkspaceGuid` to select one; ambiguous matches fail before any rules are changed.
+
+For a genuine **Error** observation, change `@IncludeErrorDemo` to `1` in the SQL script, execute it and rerun the isolated demo pipeline. Silver's final, intentionally unregistered function fails immediately and is audited; this is an expected failed demo run, not a successful load. Restore the flag to `0`, execute the script and retry to restore normal processing. Do not enable this scenario in shared/production workloads.
+
+SQL configuration by itself does not populate the report. Observations come from actual loader invocations, timestamped when the demo runs, not from the sample's order dates. Reruns add observations rather than rewriting history; unchanged data can be skipped by normal queue/change processing. No audit rows are fabricated or backdated.
 
 ### Schedule group upgrades
 
