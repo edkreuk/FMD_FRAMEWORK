@@ -320,6 +320,8 @@ deploy_data_cleansing_reporting = True
 
 This setting controls reporting deployment only; it does not disable loader auditing. The DirectQuery model reads four `reporting.vw_Cleansing*` views with Entity, Rule and Date dimensions. The report provides **Cleansing overview**, **Cleansing trends**, and **Entity and rule detail** pages with synchronized date/layer slicers and function/status/run filters in the filter pane. Application rate is Applied attempts divided by all attempts, not a data-quality score or overall pipeline-success rate. No attempts produces a blank rate; an all-error selection produces zero. Timestamps follow database time; totals include repeated attempts. Missing/deleted entities and changed rule snapshots remain visible.
 
+All three pages share the Data Quality report's FMD cover wallpaper, teal (`#0F766E`) canvas at 30% transparency, upper-left logo, typography, white KPI panels and mint/teal navigation. Status colors remain consistent: Applied uses green, Error uses red and Unknown uses navy.
+
 Both artifacts are listed in `config\item_deployment.json`. Setup deploys them once through the dedicated cleansing reporting path after SQL deployment; the generic semantic-model/report loops skip these entries to preserve their verified source parameters, report binding and reporting toggle.
 
 Setup substitutes the provisioned SQL server/database in the deployment payload, creates or updates the model before the report, preserves existing item IDs and verifies the report's model reference. Duplicate matching items, permission errors, failed asynchronous operations and binding mismatches stop reporting deployment. It does not configure SQL credentials or verify live queries.

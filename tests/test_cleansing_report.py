@@ -9,6 +9,7 @@ from test_data_quality_report import model_objects, read_json, walk
 ROOT = Path(__file__).resolve().parents[1]
 MODEL = ROOT / "src" / "SM_FMD_DATA_CLEANSING.SemanticModel"
 REPORT = ROOT / "src" / "RPT_FMD_DATA_CLEANSING.Report"
+DQ_REPORT = ROOT / "src" / "RPT_FMD_DATA_QUALITY.Report"
 
 
 class CleansingReportTests(unittest.TestCase):
@@ -19,6 +20,83 @@ class CleansingReportTests(unittest.TestCase):
             (read_json(folder / page / "page.json"),
              [read_json(v) for v in (folder / page / "visuals").glob("*/visual.json")])
             for page in read_json(folder / "pages.json")["pageOrder"]]
+
+    def test_theme_backgrounds_and_branding_resources_match_data_quality(self):
+        report = read_json(REPORT / "definition" / "report.json")
+        dq_report = read_json(DQ_REPORT / "definition" / "report.json")
+
+        def theme(folder, definition):
+            name = definition["themeCollection"]["customTheme"]["name"]
+            result = read_json(folder / "StaticResources" / "RegisteredResources" / name)
+            result.pop("name")
+            return result
+
+        self.assertEqual(theme(REPORT, report), theme(DQ_REPORT, dq_report))
+        dq_pages = DQ_REPORT / "definition" / "pages"
+        dq_page = read_json(dq_pages / read_json(dq_pages / "pages.json")["pageOrder"][0]
+                            / "page.json")
+        resources = {(p["name"], i["name"]): i for p in report["resourcePackages"]
+                     for i in p["items"]}
+        for page, visuals in self.pages:
+            with self.subTest(page=page["displayName"]):
+                for key in ("background", "outspace"):
+                    self.assertEqual(page["objects"].get(key), dq_page["objects"][key])
+                for value in walk([page, visuals]):
+                    if "ResourcePackageItem" not in value:
+                        continue
+                    reference = value["ResourcePackageItem"]
+                    item = resources[reference["PackageName"], reference["ItemName"]]
+                    relative = Path("StaticResources") / reference["PackageName"] / item["path"]
+                    self.assertEqual(item["type"], "Image")
+                    self.assertEqual((REPORT / relative).read_bytes(),
+                                     (DQ_REPORT / relative).read_bytes())
+
+    def test_headers_logos_and_navigation_match_data_quality(self):
+        dq_pages = DQ_REPORT / "definition" / "pages"
+        dq_page = read_json(dq_pages / "pages.json")["pageOrder"][0]
+        dq_visuals = [read_json(v) for v in (dq_pages / dq_page / "visuals").glob("*/visual.json")]
+
+        def find(visuals, kind):
+            return next(v for v in visuals if v["visual"]["visualType"] == kind)
+
+        dq_header = next(v for v in dq_visuals if v["visual"]["visualType"] == "textbox"
+                         and v["position"]["y"] == 32)
+        dq_logo = find(dq_visuals, "image")
+        dq_nav = find(dq_visuals, "pageNavigator")["visual"]
+        for page, visuals in self.pages:
+            with self.subTest(page=page["displayName"]):
+                logos = [v for v in visuals if v["visual"]["visualType"] == "image"]
+                self.assertEqual(len(logos), 1)
+                self.assertEqual(logos[0]["position"], dq_logo["position"])
+                header = next(v for v in visuals if v["visual"]["visualType"] == "textbox"
+                              and v["position"]["y"] == 32)
+                self.assertEqual(header["position"]["x"], dq_header["position"]["x"])
+                self.assertEqual(header["visual"]["visualContainerObjects"]["background"],
+                                 dq_header["visual"]["visualContainerObjects"]["background"])
+                for node in walk(header["visual"]["objects"]):
+                    if "textStyle" in node:
+                        dq_style = next(n["textStyle"] for n in walk(dq_header)
+                                        if "textStyle" in n)
+                        self.assertEqual(node["textStyle"], dq_style)
+                nav = find(visuals, "pageNavigator")["visual"]
+                for key in ("text", "fill", "outline"):
+                    self.assertEqual(nav["objects"].get(key), dq_nav["objects"][key])
+
+    def test_kpi_panels_keep_measure_labels_and_matching_color_accents(self):
+        for page, visuals in self.pages:
+            for container in visuals:
+                visual = container["visual"]
+                if visual["visualType"] != "cardVisual":
+                    continue
+                with self.subTest(page=page["displayName"], visual=container["name"]):
+                    objects = visual["objects"]
+                    projection = visual["query"]["queryState"]["Data"]["projections"][0]
+                    self.assertEqual(objects["label"][0]["properties"]["text"]["expr"]
+                                     ["Literal"]["Value"], f"'{projection['nativeQueryRef']}'")
+                    self.assertEqual(objects["accentBar"][0]["properties"]["color"],
+                                     objects["value"][0]["properties"]["fontColor"])
+                    for key in ("label", "accentBar", "fillCustom", "outline"):
+                        self.assertEqual(objects[key][0]["selector"], {"id": "default"})
 
     def test_project_and_every_visual_binding_resolve_to_new_model(self):
         project = read_json(ROOT / "src" / "RPT_FMD_DATA_CLEANSING.pbip")

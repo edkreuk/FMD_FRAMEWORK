@@ -40,6 +40,16 @@
           "name": "FmdDataCleansing-7b09c6d1.json",
           "path": "FmdDataCleansing-7b09c6d1.json",
           "type": "CustomTheme"
+        },
+        {
+          "name": "fmd-cover1765790000001.png",
+          "path": "fmd-cover1765790000001.png",
+          "type": "Image"
+        },
+        {
+          "name": "fmd-logo1765790000002.png",
+          "path": "fmd-logo1765790000002.png",
+          "type": "Image"
         }
       ]
     }
