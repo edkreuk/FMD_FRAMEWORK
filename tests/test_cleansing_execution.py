@@ -138,6 +138,76 @@ class CleansingExecutionTests(unittest.TestCase):
             self.assertEqual(keywords["EntityId"].id, entity)
             self.assertIn("[logging].[sp_AuditCleansing]", source)
             self.assertNotIn("json.loads(rules_str)", source)
+            self.assertEqual(keywords["validation_evaluator"].id, "_validation_row_violation")
+
+    def test_bronze_never_imports_or_executes_silver_dq(self):
+        path = ROOT / "src" / "NB_FMD_LOAD_LANDING_BRONZE.Notebook" / "notebook-content.py"
+        source = path.read_text(encoding="utf-8")
+        self.assertNotIn("NB_FMD_DQ_SILVER", source)
+        self.assertNotIn("run_data_quality_rules", source)
+        self.assertNotIn("sp_AuditDataQuality", source)
+        self.assertNotIn("_dq_row_violation", source)
+        self.assertLess(source.index("%run NB_FMD_UTILITY_FUNCTIONS"),
+                        source.index("handle_cleansing_functions("))
+
+    def test_silver_cleansing_and_dq_have_independent_rule_loading_and_audits(self):
+        path = ROOT / "src" / "NB_FMD_LOAD_BRONZE_SILVER.Notebook" / "notebook-content.py"
+        source = path.read_text(encoding="utf-8")
+        self.assertLess(source.index("handle_cleansing_functions("),
+                        source.index("%run NB_FMD_DQ_SILVER"))
+        segment = source[source.index("CleansingRules=execute_with_outputs"):
+                         source.index("non_key_columns =")]
+        segment = "\n".join(line for line in segment.splitlines()
+                            if not line.startswith("%"))
+
+        for enabled in (True, False):
+            with self.subTest(measurement_enabled=enabled):
+                associations = [{"DataQualityRuleId": 17, "Severity": "Fail"}]
+                dq_rules = [{"DataQualityRuleId": 18, "Severity": "Quarantine"}]
+                events = []
+                loads = iter([associations, dq_rules] if enabled else [dq_rules])
+
+                def execute(procedure, *args, **kwargs):
+                    if procedure == "cleansing config":
+                        return {"result_sets": [[{
+                            "CleansingRules": "[]", "ObservabilityEnabled": enabled,
+                            "ValidationRules": "[]", "PrimaryKeys": "id",
+                        }]]}
+                    if procedure == "[execution].[sp_GetSilverDataQualityRule]":
+                        events.append("load definitions")
+                        return {"result_sets": [next(loads)]}
+                    events.append(procedure)
+
+                def cleanse(frame, rules, **kwargs):
+                    events.append("cleansing")
+                    self.assertIs(kwargs["validation_rule_library"],
+                                  associations if enabled else ns["cleansing_validation_rules"])
+                    kwargs["audit_fn"](Status="Applied")
+                    return frame
+
+                def quality(frame, rules):
+                    events.append("DQ")
+                    self.assertIs(rules, dq_rules)
+                    return frame, None, []
+
+                def log_quality(results, execute_fn, procedure, *args, **kwargs):
+                    execute_fn(procedure)
+
+                ns = dict(
+                    execute_with_outputs=execute, SP_GET_CLEANSING_RULE="cleansing config",
+                    driver=None, connstring=None, database=None, SilverLayerEntityId=1,
+                    handle_cleansing_functions=cleanse, dfDataChanged=self.frame,
+                    _validation_row_violation=Mock(), SourceWorkspace="workspace",
+                    PipelineRunGuid="run", NotebookExecutionId="notebook",
+                    EntityLayer="Silver", run_data_quality_rules=quality,
+                    log_data_quality_results=log_quality,
+                )
+                exec(compile(segment, str(path), "exec"), ns)
+                expected = (["load definitions"] if enabled else []) + [
+                    "cleansing", "[logging].[sp_AuditCleansing]",
+                    "load definitions", "DQ", "[logging].[sp_AuditDataQuality]",
+                ]
+                self.assertEqual(events, expected)
 
     def test_invocation_duration_excludes_snapshot_serialization_and_logging(self):
         elapsed = [0.0]

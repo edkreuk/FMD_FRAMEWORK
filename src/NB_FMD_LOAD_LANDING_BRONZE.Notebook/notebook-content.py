@@ -466,18 +466,6 @@ rules_str = cleansing_config["CleansingRules"]
 
 # CELL ********************
 
-# Load the shared row-predicate evaluator without running any DQ checks.
-%run NB_FMD_DQ_SILVER
-
-# METADATA ********************
-
-# META {
-# META   "language": "python",
-# META   "language_group": "synapse_pyspark"
-# META }
-
-# CELL ********************
-
 dfDataChanged = handle_cleansing_functions(
     dfDataChanged, rules_str,
     audit_fn=lambda **params: execute_with_outputs(
@@ -494,7 +482,7 @@ dfDataChanged = handle_cleansing_functions(
         "PrimaryKeys": cleansing_config.get("PrimaryKeys"),
     },
     validation_rule_library=[],
-    validation_evaluator=_dq_row_violation,
+    validation_evaluator=_validation_row_violation,
 )
 
 # METADATA ********************

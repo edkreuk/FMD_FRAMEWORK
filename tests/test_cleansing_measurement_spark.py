@@ -27,7 +27,7 @@ import json
 
 ROOT = Path(__file__).resolve().parents[1]
 CLEANSING = ROOT / "src" / "NB_FMD_DQ_CLEANSING.Notebook" / "notebook-content.py"
-DQ = ROOT / "src" / "NB_FMD_DQ_SILVER.Notebook" / "notebook-content.py"
+UTILITY = ROOT / "src" / "NB_FMD_UTILITY_FUNCTIONS.Notebook" / "notebook-content.py"
 
 
 def load_functions(path, names, namespace):
@@ -63,8 +63,9 @@ class CleansingMeasurementSparkTests(unittest.TestCase):
             "reduce": reduce, "json": json,
         }
         load_functions(
-            DQ,
-            {"_dq_parse_parameters", "_dq_columns", "_dq_any", "_dq_row_violation"},
+            UTILITY,
+            {"_validation_parameters", "_validation_columns",
+             "_validation_any", "_validation_row_violation"},
             cls.ns,
         )
         load_functions(
@@ -106,7 +107,7 @@ class CleansingMeasurementSparkTests(unittest.TestCase):
         ]
         result = self.ns["_cleansing_measurement"](
             before, after, ["value"], ["key1", "key2"], rules,
-            self.ns["_dq_row_violation"])
+            self.ns["_validation_row_violation"])
         self.assertEqual(result, {
             "MeasurementStatus": "Measured",
             "MeasurementDetails":
@@ -123,7 +124,7 @@ class CleansingMeasurementSparkTests(unittest.TestCase):
         before = self.spark.createDataFrame([(1, "a"), (2, "B")], ["id", "value"])
         after = self.spark.createDataFrame([(1, "A"), (2, "B")], ["id", "value"])
         result = self.ns["_cleansing_measurement"](
-            before, after, ["value"], ["id"], [], self.ns["_dq_row_violation"])
+            before, after, ["value"], ["id"], [], self.ns["_validation_row_violation"])
         self.assertEqual(result["AffectedRecords"], 1)
         for name in ("CorrectedRecords", "UnresolvedRecords",
                      "FailedRecordsBefore", "FailedRecordsAfter"):
@@ -136,12 +137,12 @@ class CleansingMeasurementSparkTests(unittest.TestCase):
                 self.ns["CleansingMeasurementUnsupported"], "key types"):
             self.ns["_cleansing_measurement"](
                 before, key_type_changed, ["value"], ["id"], [],
-                self.ns["_dq_row_violation"])
+                self.ns["_validation_row_violation"])
 
         value_type_changed = self.spark.createDataFrame([(1, 1)], ["id", "value"])
         result = self.ns["_cleansing_measurement"](
             before, value_type_changed, ["value"], ["id"], [],
-            self.ns["_dq_row_violation"])
+            self.ns["_validation_row_violation"])
         self.assertEqual(result["AffectedRecords"], 1)
 
     def test_handler_freezes_baseline_before_eager_custom_side_effect(self):
@@ -168,7 +169,7 @@ class CleansingMeasurementSparkTests(unittest.TestCase):
                 "ValidationRules": [],
             },
             validation_rule_library=[],
-            validation_evaluator=self.ns["_dq_row_violation"],
+            validation_evaluator=self.ns["_validation_row_violation"],
         )
         self.assertEqual(result.collect()[0]["value"], "LOWER")
         self.assertEqual(audit[0]["MeasurementStatus"], "Measured")
@@ -177,7 +178,7 @@ class CleansingMeasurementSparkTests(unittest.TestCase):
     def test_same_dataframe_is_not_unpersisted_twice(self):
         frame = self.spark.createDataFrame([(1, "same")], ["id", "value"])
         result = self.ns["_cleansing_measurement"](
-            frame, frame, ["value"], ["id"], [], self.ns["_dq_row_violation"])
+            frame, frame, ["value"], ["id"], [], self.ns["_validation_row_violation"])
         self.assertEqual(result["AffectedRecords"], 0)
         self.assertEqual(frame.select("value").collect()[0]["value"], "same")
 
@@ -202,7 +203,28 @@ class CleansingMeasurementSparkTests(unittest.TestCase):
             with self.subTest(name=name), self.assertRaises(
                     self.ns["CleansingMeasurementUnsupported"]):
                 self.ns["_cleansing_measurement"](
-                    left, right, ["value"], keys, [], self.ns["_dq_row_violation"])
+                    left, right, ["value"], keys, [], self.ns["_validation_row_violation"])
+
+    def test_shared_predicate_keeps_cleansing_observation_separate_from_silver_dq(self):
+        before = self.spark.createDataFrame([(1, None), (2, "BAD")], ["id", "value"])
+        after = self.spark.createDataFrame([(1, "GOOD"), (2, "BAD")], ["id", "value"])
+        rule = {"DataQualityRuleId": 17, "RuleName": "allowed value",
+                "RuleType": "accepted_values", "Columns": "value",
+                "Parameters": {"values": ["GOOD"]}, "Severity": "Quarantine"}
+        measurement = self.ns["_cleansing_measurement"](
+            before, after, ["value"], ["id"], [rule],
+            self.ns["_validation_row_violation"])
+        self.assertEqual(measurement["CorrectedRecords"], 1)
+        self.assertEqual(measurement["UnresolvedRecords"], 1)
+        self.assertEqual(after.count(), 2)
+
+        dq = ROOT / "src" / "NB_FMD_DQ_SILVER.Notebook" / "notebook-content.py"
+        namespace = dict(self.ns)
+        load_functions(dq, {"_dq_result", "run_data_quality_rules"}, namespace)
+        clean, quarantine, results = namespace["run_data_quality_rules"](after, [rule])
+        self.assertEqual(clean.collect()[0]["id"], 1)
+        self.assertEqual(quarantine.collect()[0]["id"], 2)
+        self.assertEqual(results[0]["status"], "Quarantined")
 
 
 if __name__ == "__main__":
