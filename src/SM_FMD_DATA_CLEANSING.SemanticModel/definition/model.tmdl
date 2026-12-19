@@ -1,0 +1,13 @@
+model Model
+	culture: en-US
+	defaultPowerBIDataSourceVersion: powerBI_V3
+	discourageImplicitMeasures
+	sourceQueryCulture: en-US
+
+ref table 'Cleansing Executions'
+ref table Entity
+ref table Rule
+ref table Date
+
+ref expression SqlServer
+ref expression SqlDatabase

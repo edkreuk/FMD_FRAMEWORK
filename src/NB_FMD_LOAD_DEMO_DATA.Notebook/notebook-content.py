@@ -44,7 +44,11 @@ from pyspark.sql import functions as F
 demo_tables = [
     ('customer.csv', 'in', 'customer'),
     ('demo_Purchasing_PurchaseOrders.csv', 'demo_Purchasing', 'PurchaseOrders'),
+    ('demo_Sales_Orders.csv', 'demo_Sales', 'Orders'),
 ]
+
+
+onelake_endpoint = 'onelake.dfs.fabric.microsoft.com/'
 
 for file_name, schema_name, table_name in demo_tables:
     url = (f'https://raw.githubusercontent.com/{repo_owner}/{repo_name}/'
@@ -70,9 +74,16 @@ for file_name, schema_name, table_name in demo_tables:
             F.when(F.trim(F.col('LastEditedWhen')) == '', None)
              .otherwise(F.col('LastEditedWhen')).cast('timestamp'))
 
+    if table_name == 'Orders':
+        for column in ('OrderID', 'CustomerID', 'SalespersonPersonID', 'PickedByPersonID',
+                       'ContactPersonID', 'BackorderOrderID', 'IsUndersupplyBackordered', 'LastEditedBy'):
+            value = F.when(F.trim(F.col(column)) == '', None).otherwise(F.col(column))
+            df = df.withColumn(column, value.cast('int'))
+        # Leave dates and text dirty so the real Bronze/Silver cleansing rules demonstrate changes.
+
     table_path = (f'{schema_name}/{table_name}' if lakehouse_schema_enabled
                   else f'{schema_name}_{table_name}')
-    target = (f'abfss://{data_workspace_guid}@onelake.dfs.fabric.microsoft.com/'
+    target = (f'abfss://{data_workspace_guid}@{onelake_endpoint}/'
               f'{landingzone_lakehouse_guid}/Tables/{table_path}')
     df.write.format('delta').mode('overwrite').save(target)
     print(f'Demo table written to {target}')

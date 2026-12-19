@@ -1,7 +1,4 @@
-
-
-
-    CREATE    PROCEDURE [execution].[sp_UpsertPipelineLandingzoneEntity] (
+CREATE PROCEDURE [execution].[sp_UpsertPipelineLandingzoneEntity] (
         @LandingzoneEntityId BIGINT,
         @Filename NVARCHAR(300),
         @FilePath NVARCHAR(300),

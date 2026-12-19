@@ -1,0 +1,51 @@
+// Run against the deployed development model. Compare record totals with
+// reporting.vw_CleansingExecution filtered to the same domain/time/layer.
+// These are per-attempt observations, not distinct records across rules.
+EVALUATE
+SUMMARIZECOLUMNS (
+    'Cleansing Executions'[Domain],
+    'Cleansing Executions'[Measurement Status],
+    "Applications", [Rule Applications],
+    "Measured", [Measured Applications],
+    "Unmeasured", [Unmeasured Applications],
+    "Coverage", [Measurement Coverage (%)],
+    "Affected", [Affected Records],
+    "Corrected", [Corrected Records],
+    "Unresolved", [Unresolved Records],
+    "Paired Population", [Paired Records Evaluated],
+    "Failed Before", [Failed Records Before],
+    "Failed After", [Failed Records After],
+    "Before Rate", [Quality Before (%)],
+    "After Rate", [Quality After (%)],
+    "Improvement pp", [Quality Improvement (pp)]
+)
+ORDER BY
+    'Cleansing Executions'[Domain],
+    'Cleansing Executions'[Measurement Status]
+
+// All record outcomes and quality rates must remain blank outside measured attempts.
+EVALUATE
+CALCULATETABLE (
+    ROW (
+        "Affected", [Affected Records],
+        "Corrected", [Corrected Records],
+        "Unresolved", [Unresolved Records],
+        "Before", [Quality Before (%)],
+        "After", [Quality After (%)],
+        "Improvement", [Quality Improvement (pp)]
+    ),
+    TREATAS ( { "NotEnabled", "Unsupported", "Error" }, 'Cleansing Executions'[Measurement Status] )
+)
+
+// Empty scope must not become a zero improvement or a perfect quality score.
+EVALUATE
+CALCULATETABLE (
+    ROW (
+        "Coverage", [Measurement Coverage (%)],
+        "Correction Rate", [Correction Rate (%)],
+        "Before", [Quality Before (%)],
+        "After", [Quality After (%)],
+        "Improvement", [Quality Improvement (pp)]
+    ),
+    FILTER ( ALL ( 'Cleansing Executions'[Execution Id] ), FALSE () )
+)

@@ -1,0 +1,12 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/gitIntegration/platformProperties/2.0.0/schema.json",
+  "metadata": {
+    "type": "Report",
+    "displayName": "FMD Data Cleansing",
+    "description": "Cleansing rule invocation history; Applied does not certify downstream Spark execution."
+  },
+  "config": {
+    "version": "2.0",
+    "logicalId": "618aa74c-4955-4927-b023-19c41f16eac9"
+  }
+}

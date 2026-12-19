@@ -299,12 +299,20 @@ if cleansing_rules == "":
 # CELL ********************
 
 CleansingRules=execute_with_outputs(SP_GET_CLEANSING_RULE, driver, connstring, database, SilverLayerEntityId=SilverLayerEntityId)
-rules_str = None
-# Extract the string
-rules_str = CleansingRules["result_sets"][0][0]["CleansingRules"]
-if rules_str != None :
-# Convert JSON text → Python dict/list
-    cleansing_rules = json.loads(rules_str)
+cleansing_config = CleansingRules["result_sets"][0][0]
+rules_str = cleansing_config["CleansingRules"]
+
+cleansing_observability_enabled = str(
+    cleansing_config.get("ObservabilityEnabled", False)).strip().lower() in (
+        "1", "true", "yes")
+cleansing_validation_rules = []
+if cleansing_observability_enabled:
+    cleansing_validation_response = execute_with_outputs(
+        "[execution].[sp_GetSilverDataQualityRule]", driver, connstring, database,
+        SilverLayerEntityId=SilverLayerEntityId)
+    cleansing_validation_rules = (
+        cleansing_validation_response["result_sets"][0]
+        if cleansing_validation_response["result_sets"] else [])
 
 # METADATA ********************
 
@@ -326,7 +334,24 @@ if rules_str != None :
 
 # CELL ********************
 
-dfDataChanged=handle_cleansing_functions(dfDataChanged,cleansing_rules)
+dfDataChanged = handle_cleansing_functions(
+    dfDataChanged, rules_str,
+    audit_fn=lambda **params: execute_with_outputs(
+        "[logging].[sp_AuditCleansing]", driver, connstring, database, **params),
+    WorkspaceGuid=SourceWorkspace,
+    PipelineRunGuid=PipelineRunGuid,
+    NotebookGuid=NotebookExecutionId,
+    EntityLayer=EntityLayer,
+    EntityId=SilverLayerEntityId,
+    observability={
+        "ObservabilityEnabled": cleansing_config.get("ObservabilityEnabled", False),
+        "DomainName": cleansing_config.get("DomainName"),
+        "ValidationRules": cleansing_config.get("ValidationRules", "[]"),
+        "PrimaryKeys": cleansing_config.get("PrimaryKeys"),
+    },
+    validation_rule_library=cleansing_validation_rules,
+    validation_evaluator=_validation_row_violation,
+)
 
 # METADATA ********************
 
@@ -355,8 +380,9 @@ dfDataChanged=handle_cleansing_functions(dfDataChanged,cleansing_rules)
 
 SP_GET_DQ_RULE = "[execution].[sp_GetSilverDataQualityRule]"
 SP_AUDIT_DQ = "[logging].[sp_AuditDataQuality]"
-
-dq_response = execute_with_outputs(SP_GET_DQ_RULE, driver, connstring, database, SilverLayerEntityId=SilverLayerEntityId)
+dq_response = execute_with_outputs(
+    SP_GET_DQ_RULE, driver, connstring, database,
+    SilverLayerEntityId=SilverLayerEntityId)
 dq_rules = dq_response["result_sets"][0] if dq_response["result_sets"] else []
 
 dfDataChanged, dfQuarantine, dq_results = run_data_quality_rules(dfDataChanged, dq_rules)

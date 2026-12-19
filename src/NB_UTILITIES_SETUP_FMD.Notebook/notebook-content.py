@@ -783,6 +783,172 @@ def update_report_definition(tmp_path, workspace_name):
 
     with open(definition_path, "w", encoding="utf8") as file:
         json.dump(report_definition, file, indent=2)
+class _CleansingFabricClient:
+    """Strict, bounded Fabric item deployment without changing saved CLI authentication."""
+
+    def __init__(self, timeout_seconds=600):
+        self.timeout_seconds = timeout_seconds
+
+    def request(self, method, path, body=None, skill="semantic-model-authoring"):
+        import time as clock
+        from urllib.parse import urlsplit
+
+        base = "https://api.fabric.microsoft.com/v1/"
+        deadline = clock.monotonic() + self.timeout_seconds
+
+        def send(verb, target, payload=None):
+            url = target if target.startswith("https://") else base + target
+            parsed = urlsplit(url)
+            if (parsed.scheme != "https" or parsed.netloc != "api.fabric.microsoft.com"
+                    or not parsed.path.startswith("/v1/")):
+                raise RuntimeError(f"Untrusted Fabric continuation URL: {target}")
+            remaining = deadline - clock.monotonic()
+            if remaining <= 0:
+                raise TimeoutError("Cleansing reporting deployment timed out.")
+            response = requests.request(
+                verb, url, json=payload,
+                headers={"Authorization": "Bearer " + notebookutils.credentials.getToken("pbi"),
+                         "Content-Type": "application/json", "x-ms-fabric-skill": skill},
+                timeout=min(120, remaining), allow_redirects=False)
+            if response.status_code not in (200, 201, 202, 204):
+                raise RuntimeError(f"Fabric {verb} failed ({response.status_code}): {response.text[:2000]}")
+            return response
+
+        response = send(method, path, body)
+        if response.status_code != 202:
+            return response.json() if response.content else {}
+        operation = response.headers.get("Location")
+        if not operation:
+            raise RuntimeError("Fabric returned 202 without an operation Location.")
+        while True:
+            delay = min(max(float(response.headers.get("Retry-After", "1")), 0.1), 30)
+            if clock.monotonic() + delay >= deadline:
+                raise TimeoutError(f"Fabric operation did not finish: {operation}")
+            clock.sleep(delay)
+            response = send("GET", operation)
+            state = response.json()
+            status = state.get("status")
+            if status == "Succeeded":
+                result = send("GET", operation.rstrip("/") + "/result")
+                return result.json() if result.content else {}
+            if status in ("Failed", "Cancelled", "Canceled"):
+                raise RuntimeError(f"Fabric operation {status}: {state.get('error', state)}")
+            if status not in ("NotStarted", "Running", "Undefined"):
+                raise RuntimeError(f"Unexpected Fabric operation status: {status}")
+
+    def items(self, path, skill="semantic-model-authoring"):
+        root = path.split("?")[0]
+        result = []
+        seen = set()
+        while path:
+            if path in seen:
+                raise RuntimeError("Fabric inventory returned a repeated continuation.")
+            seen.add(path)
+            page = self.request("GET", path, skill=skill)
+            result.extend(page["value"])
+            path = page.get("continuationUri")
+            token = page.get("continuationToken")
+            if not path and token:
+                from urllib.parse import quote
+                path = root + "?continuationToken=" + quote(token, safe="")
+        return result
+
+
+def deploy_data_cleansing_reporting_items(workspace_name, workspace_id, server, database,
+                                         source_archive, tasks):
+    """Deploy the cleansing model then report; preserve item IDs and verify their binding."""
+    import base64
+    import json
+    import re
+    from zipfile import ZipFile
+
+    if not server or not database:
+        raise ValueError("Deploy the SQL database before cleansing reporting.")
+    client = _CleansingFabricClient()
+    if not workspace_id:
+        matches = [w for w in client.items("workspaces") if w["displayName"] == workspace_name]
+        if len(matches) != 1:
+            raise RuntimeError(f"Expected one workspace named '{workspace_name}', found {len(matches)}.")
+        workspace_id = matches[0]["id"]
+    workspace = client.request("GET", f"workspaces/{workspace_id}")
+    if workspace["displayName"] != workspace_name:
+        raise RuntimeError("Cleansing reporting workspace ID/name mismatch.")
+
+    def m_literal(value):
+        escaped = (value.replace("#", "#(#)").replace('"', '""')
+                   .replace("\r", "#(cr)").replace("\n", "#(lf)").replace("\t", "#(tab)"))
+        return '"' + escaped + '"'
+
+    def definition(archive, folder, model_id=None):
+        prefix = "src/" + folder + "/"
+        parts = []
+        for name in sorted(archive.namelist()):
+            if not name.startswith(prefix) or name.endswith("/"):
+                continue
+            relative = name[len(prefix):]
+            if not (relative in ("definition.pbism", "definition.pbir")
+                    or relative.startswith(("definition/", "StaticResources/"))):
+                continue
+            content = archive.read(name)
+            if relative == "definition/expressions.tmdl":
+                text = content.decode("utf-8")
+                replacements = {"FMD_SQL_SERVER_PLACEHOLDER": server,
+                                "FMD_SQL_DATABASE_PLACEHOLDER": database}
+                text = re.sub(r'"(FMD_SQL_SERVER_PLACEHOLDER|FMD_SQL_DATABASE_PLACEHOLDER)"',
+                              lambda match: m_literal(replacements[match[1]]), text)
+                content = text.encode("utf-8")
+            if relative == "definition.pbir":
+                report = json.loads(content)
+                report["datasetReference"] = {
+                    "byConnection": {"connectionString": f"semanticmodelid={model_id}"}}
+                content = json.dumps(report).encode("utf-8")
+            parts.append({"path": relative, "payload": base64.b64encode(content).decode(),
+                          "payloadType": "InlineBase64"})
+        required = "definition.pbir" if model_id else "definition.pbism"
+        if not any(p["path"] == required for p in parts):
+            raise RuntimeError(f"Missing {required} in {folder}.")
+        return {"parts": parts}
+
+    def upsert(item_type, display_name, item_definition):
+        skill = "powerbi-report-cli" if item_type == "Report" else "semantic-model-authoring"
+        inventory = client.items(f"workspaces/{workspace_id}/items", skill=skill)
+        matches = [i for i in inventory if i["type"] == item_type and i["displayName"] == display_name]
+        if len(matches) > 1:
+            raise RuntimeError(f"Duplicate {item_type} items named '{display_name}'.")
+        collection = "reports" if item_type == "Report" else "semanticModels"
+        path = f"workspaces/{workspace_id}/{collection}"
+        if matches:
+            item_id = matches[0]["id"]
+            client.request("POST", f"{path}/{item_id}/updateDefinition",
+                           {"definition": item_definition}, skill=skill)
+        else:
+            created = client.request("POST", path,
+                                     {"displayName": display_name, "definition": item_definition}, skill=skill)
+            item_id = created["id"]
+        item = client.request("GET", f"workspaces/{workspace_id}/items/{item_id}", skill=skill)
+        if item["type"] != item_type or item["displayName"] != display_name:
+            raise RuntimeError(f"Unexpected deployed {item_type} identity: {item}")
+        return item_id
+
+    with ZipFile(source_archive) as archive:
+        model = definition(archive, "SM_FMD_DATA_CLEANSING.SemanticModel")
+        # Check both artifacts before making the first service write.
+        definition(archive, "RPT_FMD_DATA_CLEANSING.Report", "validation-only")
+        model_id = upsert("SemanticModel", "SM_FMD_DATA_CLEANSING", model)
+        report_id = upsert("Report", "FMD Data Cleansing",
+                           definition(archive, "RPT_FMD_DATA_CLEANSING.Report", model_id))
+    result = client.request("POST", f"workspaces/{workspace_id}/reports/{report_id}/getDefinition",
+                            skill="powerbi-report-cli")
+    pbir = next(p for p in result["definition"]["parts"] if p["path"] == "definition.pbir")
+    reference = json.loads(base64.b64decode(pbir["payload"]))["datasetReference"]
+    connection = reference.get("byConnection", {}).get("connectionString", "")
+    if not re.search(r"(?:^|;)\s*semanticmodelid\s*=\s*" + re.escape(model_id) + r"\s*(?:;|$)",
+                     connection, re.IGNORECASE):
+        raise RuntimeError("Deployed cleansing report is not bound to the expected semantic model.")
+    tasks.append({"task_name": "Deploy cleansing reporting", "status": "success"})
+    return {"semantic_model_id": model_id, "report_id": report_id}
+
+
 # -------------------------------
 # Item deployment
 # -------------------------------

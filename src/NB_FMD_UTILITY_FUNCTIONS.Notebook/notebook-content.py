@@ -17,9 +17,113 @@
 # CELL ********************
 
 import struct, pyodbc, os
+import json
+from functools import reduce
+from pyspark.sql import Window
+from pyspark.sql import functions as F
 from pyspark.sql.functions import col
 from pyspark.sql.types import ByteType, ShortType
 
+
+# METADATA ********************
+
+# META {
+# META   "language": "python",
+# META   "language_group": "synapse_pyspark"
+# META }
+
+# CELL ********************
+
+def _validation_parameters(rule):
+    params = rule.get("Parameters")
+    if params is None or (isinstance(params, str) and not params.strip()):
+        return {}
+    if isinstance(params, str):
+        params = json.loads(params)
+    if not isinstance(params, dict):
+        raise TypeError(f"Parameters of rule '{rule.get('RuleName')}' must be a JSON object.")
+    return params
+
+
+def _validation_columns(rule, df):
+    raw = rule.get("Columns") or ""
+    columns = [c.strip() for c in raw.split(";") if c.strip()]
+    missing = [c for c in columns if c not in df.columns]
+    if missing:
+        raise ValueError(f"Rule '{rule.get('RuleName')}': columns not found in dataframe: {missing}")
+    return columns
+
+
+def _validation_any(conditions):
+    return reduce(lambda a, b: a | b, conditions)
+
+
+def _validation_row_violation(df, rule):
+    """Build a pure row predicate; callers own evaluation, outcomes and auditing."""
+    rule_type = rule["RuleType"]
+    params = _validation_parameters(rule)
+
+    if rule_type == "custom_expression":
+        expression = params.get("expression")
+        if not expression:
+            raise ValueError(f"Rule '{rule['RuleName']}': parameter 'expression' is required.")
+        return ~F.coalesce(F.expr(expression), F.lit(False))
+
+    columns = _validation_columns(rule, df)
+    if not columns:
+        raise ValueError(f"Rule '{rule['RuleName']}': 'Columns' is required for rule type '{rule_type}'.")
+
+    if rule_type == "not_null":
+        return _validation_any([F.col(c).isNull() for c in columns])
+
+    if rule_type == "unique":
+        window = Window.partitionBy(*[F.col(c) for c in columns])
+        return F.count(F.lit(1)).over(window) > 1
+
+    if rule_type == "range":
+        low, high = params.get("min"), params.get("max")
+        if low is None and high is None:
+            raise ValueError(f"Rule '{rule['RuleName']}': parameter 'min' and/or 'max' is required.")
+        conditions = []
+        for c in columns:
+            violation = F.lit(False)
+            if low is not None:
+                violation = violation | (F.col(c) < F.lit(low))
+            if high is not None:
+                violation = violation | (F.col(c) > F.lit(high))
+            conditions.append(F.col(c).isNotNull() & violation)
+        return _validation_any(conditions)
+
+    if rule_type == "regex":
+        pattern = params.get("pattern")
+        if not pattern:
+            raise ValueError(f"Rule '{rule['RuleName']}': parameter 'pattern' is required.")
+        return _validation_any([F.col(c).isNotNull() & ~F.col(c).cast("string").rlike(pattern) for c in columns])
+
+    if rule_type == "accepted_values":
+        values = params.get("values")
+        if not isinstance(values, list) or not values:
+            raise ValueError(f"Rule '{rule['RuleName']}': parameter 'values' must be a non-empty list.")
+        # Compare as strings so configured values need not match the column type.
+        allowed = [str(v).lower() if isinstance(v, bool) else str(v) for v in values]
+        return _validation_any([F.col(c).isNotNull() & ~F.col(c).cast("string").isin(allowed) for c in columns])
+
+    if rule_type == "length":
+        low, high = params.get("min"), params.get("max")
+        if low is None and high is None:
+            raise ValueError(f"Rule '{rule['RuleName']}': parameter 'min' and/or 'max' is required.")
+        conditions = []
+        for c in columns:
+            size = F.length(F.col(c).cast("string"))
+            violation = F.lit(False)
+            if low is not None:
+                violation = violation | (size < F.lit(low))
+            if high is not None:
+                violation = violation | (size > F.lit(high))
+            conditions.append(F.col(c).isNotNull() & violation)
+        return _validation_any(conditions)
+
+    raise ValueError(f"Rule '{rule['RuleName']}': unsupported RuleType '{rule_type}'.")
 
 # METADATA ********************
 

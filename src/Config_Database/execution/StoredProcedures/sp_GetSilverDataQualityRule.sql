@@ -1,5 +1,4 @@
-
-    CREATE PROCEDURE [execution].[sp_GetSilverDataQualityRule](
+CREATE PROCEDURE [execution].[sp_GetSilverDataQualityRule](
          @SilverLayerEntityId INT
 )
 
