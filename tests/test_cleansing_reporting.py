@@ -27,6 +27,7 @@ class CleansingReportingTests(unittest.TestCase):
             for schema in ("integration", "logging", "reporting"):
                 cls.db.execute(f"CREATE SCHEMA [{schema}]")
             files = TABLES[:6] + [
+                "integration/Tables/CleansingObservability.sql",
                 "logging/Tables/CleansingExecution.sql",
                 "logging/StoredProcedures/sp_AuditCleansing.sql",
                 "reporting/Views/vw_CleansingExecution.sql",
@@ -70,6 +71,22 @@ class CleansingReportingTests(unittest.TestCase):
               "@Status=?, @DurationMs=?",
               layer, entity, hashlib.sha256(rule.encode()).hexdigest(), rule, status, duration)
         x("UPDATE logging.CleansingExecution SET LogDateTime='2024-02-29T10:00:00'")
+
+    def test_measurement_and_snapshot_contract_columns_are_nullable_and_exact(self):
+        expected = {
+            "Domain", "Measurement Status", "Measurement Details", "Records Evaluated",
+            "Affected Records", "Corrected Records", "Unresolved Records",
+            "Failed Records Before", "Failed Records After", "Validation Rules",
+            "Measurement Configuration",
+        }
+        row = self.rows("SELECT TOP (1) * FROM reporting.vw_CleansingExecution")[0]
+        self.assertTrue(expected.issubset(row))
+        self.assertEqual(row["Measurement Status"], "NotEnabled")
+        self.assertTrue(all(row[column] is None for column in (
+            "Records Evaluated", "Affected Records", "Corrected Records",
+            "Unresolved Records", "Failed Records Before", "Failed Records After")))
+        self.assertEqual(json.loads(row["Validation Rules"]), [])
+        self.assertEqual(json.loads(row["Measurement Configuration"]), {})
 
     def rows(self, sql):
         with closing(self.db.cursor()) as cursor:

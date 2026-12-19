@@ -61,6 +61,10 @@ DECLARE @SilverRules NVARCHAR(MAX) = N'[
   {"function":"fill_nulls","columns":"IsUndersupplyBackordered","parameters":{"defaults":{"IsUndersupplyBackordered":0}}}
 ]';
 
+DECLARE @BronzeValidationRules NVARCHAR(MAX) = N'[
+  {"ordinal":1,"rules":[{"RuleName":"Customer purchase order number present","RuleType":"not_null","Columns":"CustomerPurchaseOrderNumber","Parameters":null}]}
+]';
+
 IF @IncludeErrorDemo = 1
     SET @SilverRules = JSON_MODIFY(@SilverRules, 'append $',
         JSON_QUERY(N'{"function":"demo_missing_function","columns":"Comments","parameters":{}}'));
@@ -72,6 +76,34 @@ BEGIN TRY
         @BronzeLayerEntityId = @BronzeLayerEntityId, @CleansingRules = @BronzeRules;
     EXEC [integration].[sp_UpsertSilverCleansingRule]
         @SilverLayerEntityId = @SilverLayerEntityId, @CleansingRules = @SilverRules;
+
+    EXEC [integration].[sp_UpsertSilverDataQualityRule]
+        @SilverLayerEntityId = @SilverLayerEntityId,
+        @RuleName = N'Demo order comments present after cleansing',
+        @RuleType = N'not_null',
+        @Columns = N'Comments;DeliveryInstructions',
+        @Severity = N'Warn',
+        @Description = N'Explicit validation associated with the Silver text cleansing rule.',
+        @IsActive = 1;
+
+    DECLARE @SilverTextRuleId INT = (
+        SELECT [DataQualityRuleId]
+        FROM [integration].[SilverLayerDataQualityRule]
+        WHERE [SilverLayerEntityId] = @SilverLayerEntityId
+          AND [RuleName] = N'Demo order comments present after cleansing');
+    DECLARE @SilverValidationRules NVARCHAR(MAX) = CONCAT(
+        N'[{"ordinal":1,"rules":[{"DataQualityRuleId":',
+        @SilverTextRuleId,
+        N'}]}]');
+
+    EXEC [integration].[sp_UpsertCleansingObservability]
+        @EntityLayer = 'Bronze', @EntityId = @BronzeLayerEntityId, @Enabled = 1,
+        @DomainName = N'Sales',
+        @ValidationRules = @BronzeValidationRules;
+    EXEC [integration].[sp_UpsertCleansingObservability]
+        @EntityLayer = 'Silver', @EntityId = @SilverLayerEntityId, @Enabled = 1,
+        @DomainName = N'Sales',
+        @ValidationRules = @SilverValidationRules;
 
     EXEC [integration].[sp_UpsertScheduleGroup] @ScheduleGroupName = N'Demo Sales Cleansing';
     EXEC [integration].[sp_UpsertScheduleGroupEntity]

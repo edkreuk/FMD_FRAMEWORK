@@ -25,7 +25,7 @@
             "text": {
               "expr": {
                 "Literal": {
-                  "Value": "''"
+                  "Value": "'Navigate all cleansing report pages'"
                 }
               }
             },
@@ -188,7 +188,7 @@
             "altText": {
               "expr": {
                 "Literal": {
-                  "Value": "'Navigate the three report pages'"
+                  "Value": "'Navigate all cleansing report pages'"
                 }
               }
             }

@@ -443,7 +443,8 @@ if cleansing_rules == "":
 # CELL ********************
 
 CleansingRules=execute_with_outputs(SP_GET_CLEANSING_RULE, driver, connstring, database, BronzeLayerEntityId=BronzeLayerEntityId)
-rules_str = CleansingRules["result_sets"][0][0]["CleansingRules"]
+cleansing_config = CleansingRules["result_sets"][0][0]
+rules_str = cleansing_config["CleansingRules"]
 
 # METADATA ********************
 
@@ -465,6 +466,18 @@ rules_str = CleansingRules["result_sets"][0][0]["CleansingRules"]
 
 # CELL ********************
 
+# Load the shared row-predicate evaluator without running any DQ checks.
+%run NB_FMD_DQ_SILVER
+
+# METADATA ********************
+
+# META {
+# META   "language": "python",
+# META   "language_group": "synapse_pyspark"
+# META }
+
+# CELL ********************
+
 dfDataChanged = handle_cleansing_functions(
     dfDataChanged, rules_str,
     audit_fn=lambda **params: execute_with_outputs(
@@ -474,6 +487,14 @@ dfDataChanged = handle_cleansing_functions(
     NotebookGuid=NotebookExecutionId,
     EntityLayer=EntityLayer,
     EntityId=BronzeLayerEntityId,
+    observability={
+        "ObservabilityEnabled": cleansing_config.get("ObservabilityEnabled", False),
+        "DomainName": cleansing_config.get("DomainName"),
+        "ValidationRules": cleansing_config.get("ValidationRules", "[]"),
+        "PrimaryKeys": cleansing_config.get("PrimaryKeys"),
+    },
+    validation_rule_library=[],
+    validation_evaluator=_dq_row_violation,
 )
 
 # METADATA ********************

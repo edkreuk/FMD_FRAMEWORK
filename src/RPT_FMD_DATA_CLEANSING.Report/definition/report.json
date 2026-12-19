@@ -108,6 +108,36 @@
         },
         "type": "Categorical",
         "howCreated": "User"
+      },
+      {
+        "name": "1c208235235c71e5caa9",
+        "field": {
+          "Column": {
+            "Expression": {
+              "SourceRef": {
+                "Entity": "Cleansing Executions"
+              }
+            },
+            "Property": "Domain"
+          }
+        },
+        "type": "Categorical",
+        "howCreated": "User"
+      },
+      {
+        "name": "34adb0afff290fb7753d",
+        "field": {
+          "Column": {
+            "Expression": {
+              "SourceRef": {
+                "Entity": "Cleansing Executions"
+              }
+            },
+            "Property": "Measurement Status"
+          }
+        },
+        "type": "Categorical",
+        "howCreated": "User"
       }
     ]
   }

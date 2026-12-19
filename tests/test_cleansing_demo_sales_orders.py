@@ -103,6 +103,10 @@ class SalesOrdersDemoSqlTests(unittest.TestCase):
         try:
             cls.db.execute("CREATE SCHEMA [integration]")
             files = TABLES[:6] + [
+                "integration/Tables/SilverLayerDataQualityRule.sql",
+                "integration/StoredProcedures/sp_UpsertSilverDataQualityRule.sql",
+                "integration/Tables/CleansingObservability.sql",
+                "integration/StoredProcedures/sp_UpsertCleansingObservability.sql",
                 "integration/Tables/ScheduleGroup.sql",
                 "integration/Tables/ScheduleGroupEntity.sql",
                 "integration/StoredProcedures/sp_UpsertScheduleGroup.sql",
@@ -173,6 +177,19 @@ class SalesOrdersDemoSqlTests(unittest.TestCase):
         self.assertEqual(self.rules("Silver")[-1]["function"], "demo_missing_function")
         self.execute(DEMO_SQL)
         self.assertEqual(len(self.rules("Silver")), 2)
+
+    def test_demo_explicit_observability_associates_supported_validations(self):
+        self.execute(DEMO_SQL)
+        rows = self.db.execute(
+            "SELECT EntityLayer, Enabled, DomainName, ValidationRules "
+            "FROM integration.CleansingObservability ORDER BY EntityLayer").fetchall()
+        self.assertEqual([(r[0], bool(r[1]), r[2]) for r in rows],
+                         [("Bronze", True, "Sales"), ("Silver", True, "Sales")])
+        bronze = json.loads(rows[0][3])
+        silver = json.loads(rows[1][3])
+        self.assertEqual(bronze[0]["ordinal"], 1)
+        self.assertEqual(bronze[0]["rules"][0]["RuleType"], "not_null")
+        self.assertIsInstance(silver[0]["rules"][0]["DataQualityRuleId"], int)
 
     def test_missing_silver_is_rejected_before_bronze_rules_change(self):
         self.db.execute("DELETE integration.SilverLayerEntity")

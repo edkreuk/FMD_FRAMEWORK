@@ -117,7 +117,7 @@
             "altText": {
               "expr": {
                 "Literal": {
-                  "Value": "'Repeated attempts remain separate; no record values or changed-row counts are captured.'"
+                  "Value": "'Repeated attempts remain separate. Opt-in counts are record observations; no record values are captured.'"
                 }
               }
             }
@@ -133,7 +133,7 @@
               {
                 "textRuns": [
                   {
-                    "value": "Repeated attempts remain separate; no record values or changed-row counts are captured.",
+                    "value": "Repeated attempts remain separate. Opt-in counts are record observations; no record values are captured.",
                     "textStyle": {
                       "fontFamily": "Segoe UI Semibold",
                       "fontSize": "14pt",

@@ -113,8 +113,8 @@ class CleansingReportTests(unittest.TestCase):
                         self.assertIn(field["Property"], available[table][kind],
                                       (page["displayName"], table, field["Property"]))
 
-    def test_three_pages_have_nonoverlapping_bound_content_and_invocation_caveats(self):
-        self.assertEqual(len(self.pages), 3)
+    def test_pages_have_nonoverlapping_bound_content_and_invocation_caveats(self):
+        self.assertEqual(len(self.pages), 4)
         for page, visuals in self.pages:
             self.assertEqual((page["width"], page["height"]), (1920,1080))
             self.assertGreaterEqual(sum("query" in v["visual"] for v in visuals), 5)
@@ -155,7 +155,7 @@ class CleansingReportTests(unittest.TestCase):
     def test_status_colors_are_bound_to_categories_and_filter_pane_exposes_context(self):
         filters = read_json(REPORT / "definition" / "report.json")["filterConfig"]["filters"]
         self.assertEqual({f["field"]["Column"]["Property"] for f in filters},
-                         {"Function", "Status", "Pipeline Run"})
+                         {"Function", "Status", "Pipeline Run", "Domain", "Measurement Status"})
         for _, visuals in self.pages:
             for v in visuals:
                 visual = v["visual"]
@@ -167,6 +167,32 @@ class CleansingReportTests(unittest.TestCase):
                           for e in entries}
                 self.assertEqual(colors, {"'Applied'":"'#107C41'", "'Error'":"'#B42318'",
                                           "'Unknown'":"'#0B2A4A'"})
+
+    def test_outcomes_are_bound_to_record_measurements_and_explicit_domain(self):
+        page, visuals = next((p, v) for p, v in self.pages
+                             if p["displayName"] == "Cleansing outcomes")
+        properties = {n.get("Property") for n in walk(visuals)}
+        self.assertTrue({"Domain", "Measurement Status", "Affected Records",
+                         "Corrected Records", "Unresolved Records", "Measurement Coverage (%)",
+                         "Quality Before (%)", "Quality After (%)", "Paired Records Evaluated",
+                         "Quality Improvement (pp)", "Measured Applications",
+                         "Unmeasured Applications"}.issubset(properties))
+        quality = next(v for v in visuals if v["visual"]["visualType"] == "lineChart")
+        self.assertNotIn("Series", quality["visual"]["query"]["queryState"])
+        self.assertEqual({e["selector"]["metadata"] for e in quality["visual"]["objects"]["dataPoint"]},
+                         {"Cleansing Executions.Quality Before (%)",
+                          "Cleansing Executions.Quality After (%)"})
+        coverage = next(v for v in visuals if v["visual"]["visualType"] == "barChart")
+        categories = {e["selector"]["data"][0]["scopeId"]["Comparison"]["Right"]["Literal"]["Value"]
+                      for e in coverage["visual"]["objects"]["dataPoint"]}
+        self.assertEqual(categories, {"'Measured'", "'NotEnabled'", "'Unsupported'", "'Error'"})
+        texts = [n["value"] for n in walk(visuals) if isinstance(n.get("value"), str)]
+        self.assertTrue(any("Blank means unmeasured" in text for text in texts))
+        detail = next(v for p, v in self.pages if p["displayName"] == "Entity and rule detail")
+        audit = next(v for v in detail if v["visual"]["visualType"] == "tableEx")
+        self.assertTrue({"Execution Id", "Domain", "Measurement Status", "Measurement Details",
+                         "Validation Rules", "Measurement Configuration", "Affected Records",
+                         "Unresolved Records"}.issubset({n.get("Property") for n in walk(audit)}))
 
 
 if __name__ == "__main__":

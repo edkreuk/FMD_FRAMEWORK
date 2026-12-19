@@ -15,7 +15,8 @@ NOTEBOOK = ROOT / "src" / "NB_FMD_DQ_CLEANSING.Notebook" / "notebook-content.py"
 
 
 class Frame:
-    pass
+    def localCheckpoint(self, eager=False):
+        return self
 
 
 def runner():
@@ -23,8 +24,14 @@ def runner():
                        if not line.startswith("%"))
     tree = ast.parse(source)
     names = {"register_cleansing_function", "dynamic_call_cleansing_function",
-             "normalize_cleansing_rules", "handle_cleansing_functions"}
+             "normalize_cleansing_rules", "handle_cleansing_functions",
+             "_cleansing_observability_enabled", "_parse_cleansing_validation_rules",
+             "_resolve_cleansing_validation_rules", "_cleansing_key_columns",
+             "_cleansing_measurement"}
+    classes = {"CleansingMeasurementUnsupported",
+               "CleansingMeasurementConfigurationError"}
     nodes = [node for node in tree.body if isinstance(node, ast.FunctionDef) and node.name in names]
+    nodes = [node for node in tree.body if isinstance(node, ast.ClassDef) and node.name in classes] + nodes
     ns = {"DataFrame": Frame, "json": json, "_CLEANSING_FUNCTION_REGISTRY": {}}
     exec(compile(ast.Module(body=nodes, type_ignores=[]), str(NOTEBOOK), "exec"), ns)
     return ns
@@ -64,6 +71,8 @@ class CleansingExecutionTests(unittest.TestCase):
                              hashlib.sha256(row["RuleJson"].encode()).hexdigest())
             self.assertGreaterEqual(row["DurationMs"], 0)
             self.assertNotIn("TotalRows", row)
+            self.assertEqual(row["MeasurementStatus"], "NotEnabled")
+            self.assertIsNone(row["RecordsEvaluated"])
 
     def test_empty_rules_and_legacy_no_audit_callers_preserve_dataframe(self):
         for empty in (None, "", " ", "[]", []):
@@ -166,6 +175,63 @@ class CleansingExecutionTests(unittest.TestCase):
         row = self.audit.call_args.kwargs
         self.assertEqual(json.loads(row["RuleJson"])["parameters"], {"case": "upper"})
         self.assertEqual(json.loads(row["Parameters"]), {"case": "upper"})
+
+    def test_disabled_measurement_never_invokes_spark_measurement(self):
+        measurement = Mock(side_effect=AssertionError("must not run"))
+        self.ns["_cleansing_measurement"] = measurement
+        self.ns["register_cleansing_function"]("custom", lambda frame, columns, params: frame)
+        self.apply([{"function": "custom", "columns": "value"}],
+                   observability={"ObservabilityEnabled": False, "PrimaryKeys": "id"})
+        measurement.assert_not_called()
+        row = self.audit.call_args.kwargs
+        self.assertEqual(row["MeasurementStatus"], "NotEnabled")
+        self.assertEqual(json.loads(row["ValidationRules"]), [])
+
+    def test_explicit_association_configuration_errors_are_audited_and_raised(self):
+        self.ns["register_cleansing_function"]("custom", lambda frame, columns, params: frame)
+        error = {"ObservabilityEnabled": True, "DomainName": "Sales",
+                 "PrimaryKeys": "id", "ValidationRules": [{"ordinal": 1, "rules": "bad"}]}
+        with self.assertRaisesRegex(
+                self.ns["CleansingMeasurementConfigurationError"],
+                "must contain a rules array"):
+            self.apply([{"function": "custom", "columns": "value"}],
+                       observability=error)
+        row = self.audit.call_args.kwargs
+        self.assertEqual(row["Status"], "Error")
+        self.assertEqual(row["MeasurementStatus"], "Error")
+        self.assertIn("must contain a rules array", row["MeasurementDetails"])
+
+    def test_unsupported_measurement_keeps_all_count_fields_unknown(self):
+        measurement_error = self.ns["CleansingMeasurementUnsupported"](
+            "duplicate stable keys")
+        self.ns["_cleansing_measurement"] = Mock(side_effect=measurement_error)
+        self.ns["register_cleansing_function"]("custom", lambda frame, columns, params: frame)
+        self.apply(
+            [{"function": "custom", "columns": "value"}],
+            observability={"ObservabilityEnabled": True, "DomainName": "Sales",
+                           "PrimaryKeys": "id", "ValidationRules": []},
+        )
+        row = self.audit.call_args.kwargs
+        self.assertEqual(row["Status"], "Applied")
+        self.assertEqual(row["MeasurementStatus"], "Unsupported")
+        self.assertEqual(row["MeasurementDetails"], "duplicate stable keys")
+        for name in ("RecordsEvaluated", "AffectedRecords", "CorrectedRecords",
+                     "UnresolvedRecords", "FailedRecordsBefore", "FailedRecordsAfter"):
+            self.assertIsNone(row[name])
+
+    def test_measurement_runtime_error_is_explicit_and_preserved(self):
+        self.ns["_cleansing_measurement"] = Mock(side_effect=RuntimeError("Spark failed"))
+        self.ns["register_cleansing_function"]("custom", lambda frame, columns, params: frame)
+        with self.assertRaisesRegex(RuntimeError, "Spark failed"):
+            self.apply(
+                [{"function": "custom", "columns": "value"}],
+                observability={"ObservabilityEnabled": True, "DomainName": "Sales",
+                               "PrimaryKeys": "id", "ValidationRules": []},
+            )
+        row = self.audit.call_args.kwargs
+        self.assertEqual(row["Status"], "Applied")
+        self.assertEqual(row["MeasurementStatus"], "Error")
+        self.assertEqual(row["MeasurementDetails"], "Spark failed")
 
 
 if __name__ == "__main__":

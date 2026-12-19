@@ -31,6 +31,86 @@ table 'Cleansing Executions'
 		formatString: yyyy-mm-dd hh:mm:ss
 		displayFolder: Applications
 
+	/// Attempts with exact record comparison completed. Does not certify the target table write.
+	measure 'Measured Applications' = CALCULATE ( [Rule Applications], KEEPFILTERS ( 'Cleansing Executions'[Measurement Status] = "Measured" ) )
+		formatString: #,0
+		displayFolder: Measurement Coverage
+
+	/// Attempts without exact measurement, including disabled, unsupported and failed measurement.
+	measure 'Unmeasured Applications' = CALCULATE ( [Rule Applications], KEEPFILTERS ( 'Cleansing Executions'[Measurement Status] <> "Measured" ) )
+		formatString: #,0
+		displayFolder: Measurement Coverage
+
+	/// Share of all recorded attempts with exact comparison. Blank without attempts.
+	measure 'Measurement Coverage (%)' = VAR Total = [Rule Applications] RETURN IF ( NOT ISBLANK ( Total ), DIVIDE ( COALESCE ( [Measured Applications], 0 ), Total ) )
+		formatString: 0.0%
+		displayFolder: Measurement Coverage
+
+	/// Sum of measured populations per rule attempt, not distinct records across rules or retries.
+	measure 'Records Evaluated' = CALCULATE ( SUM ( 'Cleansing Executions'[Evaluated Record Count] ), KEEPFILTERS ( 'Cleansing Executions'[Measurement Status] = "Measured" ) )
+		formatString: #,0
+		displayFolder: Record Outcomes
+
+	/// Records whose configured columns changed, summed per measured attempt. Repeated rules and retries can count the same record again.
+	measure 'Affected Records' = CALCULATE ( SUM ( 'Cleansing Executions'[Affected Record Count] ), KEEPFILTERS ( 'Cleansing Executions'[Measurement Status] = "Measured" ) )
+		formatString: #,0
+		displayFolder: Record Outcomes
+
+	/// Changed records passing every explicitly associated DQ rule afterwards. Blank when no validated measurement exists.
+	measure 'Corrected Records' = CALCULATE ( SUM ( 'Cleansing Executions'[Corrected Record Count] ), KEEPFILTERS ( 'Cleansing Executions'[Measurement Status] = "Measured" ) )
+		formatString: #,0
+		displayFolder: Record Outcomes
+
+	/// Records still failing one or more associated DQ rules after a measured attempt. Counts observations, not distinct open issues across executions.
+	measure 'Unresolved Records' = CALCULATE ( SUM ( 'Cleansing Executions'[Unresolved Record Count] ), KEEPFILTERS ( 'Cleansing Executions'[Measurement Status] = "Measured" ) )
+		formatString: #,0
+		displayFolder: Record Outcomes
+
+	/// Affected records only for attempts with known correction outcomes; excludes measurements with no validation association.
+	measure 'Validated Affected Records' = CALCULATE ( [Affected Records], KEEPFILTERS ( NOT ISBLANK ( 'Cleansing Executions'[Corrected Record Count] ) ) )
+		formatString: #,0
+		displayFolder: Record Outcomes
+
+	/// Corrected share of affected records with explicit validation outcomes. Blank without a nonzero validated affected population.
+	measure 'Correction Rate (%)' = DIVIDE ( [Corrected Records], [Validated Affected Records] )
+		formatString: 0.0%
+		displayFolder: Record Outcomes
+
+	/// Attempts with known before and after DQ results for identical validation rules and record populations.
+	measure 'Paired Validation Applications' = CALCULATE ( [Measured Applications], KEEPFILTERS ( NOT ISBLANK ( 'Cleansing Executions'[Failed Record Count Before] ) ), KEEPFILTERS ( NOT ISBLANK ( 'Cleansing Executions'[Failed Record Count After] ) ) )
+		formatString: #,0
+		displayFolder: Quality Improvement
+
+	/// Population only from paired validations; sums per attempt rather than distinct source records.
+	measure 'Paired Records Evaluated' = CALCULATE ( [Records Evaluated], KEEPFILTERS ( NOT ISBLANK ( 'Cleansing Executions'[Failed Record Count Before] ) ), KEEPFILTERS ( NOT ISBLANK ( 'Cleansing Executions'[Failed Record Count After] ) ) )
+		formatString: #,0
+		displayFolder: Quality Improvement
+
+	/// Records failing any associated validation before cleansing, restricted to attempts with both paired results.
+	measure 'Failed Records Before' = CALCULATE ( SUM ( 'Cleansing Executions'[Failed Record Count Before] ), KEEPFILTERS ( 'Cleansing Executions'[Measurement Status] = "Measured" ), KEEPFILTERS ( NOT ISBLANK ( 'Cleansing Executions'[Failed Record Count After] ) ) )
+		formatString: #,0
+		displayFolder: Quality Improvement
+
+	/// Records failing any associated validation after cleansing, restricted to the same paired attempts as Failed Records Before.
+	measure 'Failed Records After' = CALCULATE ( SUM ( 'Cleansing Executions'[Failed Record Count After] ), KEEPFILTERS ( 'Cleansing Executions'[Measurement Status] = "Measured" ), KEEPFILTERS ( NOT ISBLANK ( 'Cleansing Executions'[Failed Record Count Before] ) ) )
+		formatString: #,0
+		displayFolder: Quality Improvement
+
+	/// Before pass rate for the explicitly associated DQ rules and paired measured populations; not an estate-wide quality score.
+	measure 'Quality Before (%)' = DIVIDE ( [Paired Records Evaluated] - [Failed Records Before], [Paired Records Evaluated] )
+		formatString: 0.0%
+		displayFolder: Quality Improvement
+
+	/// After pass rate for exactly the same rules and populations as Quality Before.
+	measure 'Quality After (%)' = DIVIDE ( [Paired Records Evaluated] - [Failed Records After], [Paired Records Evaluated] )
+		formatString: 0.0%
+		displayFolder: Quality Improvement
+
+	/// Paired pass-rate change in percentage points. Negative values indicate deterioration; blank without paired populations.
+	measure 'Quality Improvement (pp)' = VAR Rate = DIVIDE ( [Failed Records Before] - [Failed Records After], [Paired Records Evaluated] ) RETURN IF ( NOT ISBLANK ( Rate ), 100 * Rate )
+		formatString: 0.0" pp";-0.0" pp";0.0" pp"
+		displayFolder: Quality Improvement
+
 	column 'Execution Id'
 		dataType: int64
 		summarizeBy: none
@@ -109,6 +189,77 @@ table 'Cleansing Executions'
 		dataType: string
 		summarizeBy: none
 		sourceColumn: Details
+
+	/// Explicit business domain captured for the attempt, not inferred from a source-system name.
+	column Domain
+		dataType: string
+		summarizeBy: none
+		sourceColumn: Domain
+
+	/// Measured, NotEnabled, Unsupported or Error. Null outcomes are unknown, not zero.
+	column 'Measurement Status'
+		dataType: string
+		summarizeBy: none
+		sourceColumn: Measurement Status
+
+	column 'Measurement Details'
+		dataType: string
+		summarizeBy: none
+		sourceColumn: Measurement Details
+
+	/// Immutable explicit DQ rule associations used for this attempt's paired validation.
+	column 'Validation Rules'
+		dataType: string
+		summarizeBy: none
+		sourceColumn: Validation Rules
+
+	/// Immutable entity measurement settings for this attempt.
+	column 'Measurement Configuration'
+		dataType: string
+		summarizeBy: none
+		sourceColumn: Measurement Configuration
+
+	column 'Evaluated Record Count'
+		dataType: int64
+		isHidden
+		formatString: #,0
+		summarizeBy: none
+		sourceColumn: Records Evaluated
+
+	column 'Affected Record Count'
+		dataType: int64
+		isHidden
+		formatString: #,0
+		summarizeBy: none
+		sourceColumn: Affected Records
+
+	column 'Corrected Record Count'
+		dataType: int64
+		isHidden
+		formatString: #,0
+		summarizeBy: none
+		sourceColumn: Corrected Records
+
+	column 'Unresolved Record Count'
+		dataType: int64
+		isHidden
+		formatString: #,0
+		summarizeBy: none
+		sourceColumn: Unresolved Records
+
+	column 'Failed Record Count Before'
+		dataType: int64
+		isHidden
+		formatString: #,0
+		summarizeBy: none
+		sourceColumn: Failed Records Before
+
+	column 'Failed Record Count After'
+		dataType: int64
+		isHidden
+		formatString: #,0
+		summarizeBy: none
+		sourceColumn: Failed Records After
 
 	partition 'Cleansing Executions' = m
 		mode: directQuery

@@ -299,7 +299,20 @@ if cleansing_rules == "":
 # CELL ********************
 
 CleansingRules=execute_with_outputs(SP_GET_CLEANSING_RULE, driver, connstring, database, SilverLayerEntityId=SilverLayerEntityId)
-rules_str = CleansingRules["result_sets"][0][0]["CleansingRules"]
+cleansing_config = CleansingRules["result_sets"][0][0]
+rules_str = cleansing_config["CleansingRules"]
+
+SP_GET_DQ_RULE = "[execution].[sp_GetSilverDataQualityRule]"
+SP_AUDIT_DQ = "[logging].[sp_AuditDataQuality]"
+cleansing_observability_enabled = str(
+    cleansing_config.get("ObservabilityEnabled", False)).strip().lower() in (
+        "1", "true", "yes")
+dq_rules = []
+if cleansing_observability_enabled:
+    dq_response = execute_with_outputs(
+        SP_GET_DQ_RULE, driver, connstring, database,
+        SilverLayerEntityId=SilverLayerEntityId)
+    dq_rules = dq_response["result_sets"][0] if dq_response["result_sets"] else []
 
 # METADATA ********************
 
@@ -321,6 +334,19 @@ rules_str = CleansingRules["result_sets"][0][0]["CleansingRules"]
 
 # CELL ********************
 
+# Load the shared row-predicate evaluator without adding any Spark measurement
+# actions for disabled entities.
+%run NB_FMD_DQ_SILVER
+
+# METADATA ********************
+
+# META {
+# META   "language": "python",
+# META   "language_group": "synapse_pyspark"
+# META }
+
+# CELL ********************
+
 dfDataChanged = handle_cleansing_functions(
     dfDataChanged, rules_str,
     audit_fn=lambda **params: execute_with_outputs(
@@ -330,6 +356,14 @@ dfDataChanged = handle_cleansing_functions(
     NotebookGuid=NotebookExecutionId,
     EntityLayer=EntityLayer,
     EntityId=SilverLayerEntityId,
+    observability={
+        "ObservabilityEnabled": cleansing_config.get("ObservabilityEnabled", False),
+        "DomainName": cleansing_config.get("DomainName"),
+        "ValidationRules": cleansing_config.get("ValidationRules", "[]"),
+        "PrimaryKeys": cleansing_config.get("PrimaryKeys"),
+    },
+    validation_rule_library=dq_rules,
+    validation_evaluator=_dq_row_violation,
 )
 
 # METADATA ********************
@@ -346,22 +380,11 @@ dfDataChanged = handle_cleansing_functions(
 
 # CELL ********************
 
-%run NB_FMD_DQ_SILVER
-
-# METADATA ********************
-
-# META {
-# META   "language": "python",
-# META   "language_group": "synapse_pyspark"
-# META }
-
-# CELL ********************
-
-SP_GET_DQ_RULE = "[execution].[sp_GetSilverDataQualityRule]"
-SP_AUDIT_DQ = "[logging].[sp_AuditDataQuality]"
-
-dq_response = execute_with_outputs(SP_GET_DQ_RULE, driver, connstring, database, SilverLayerEntityId=SilverLayerEntityId)
-dq_rules = dq_response["result_sets"][0] if dq_response["result_sets"] else []
+if not cleansing_observability_enabled:
+    dq_response = execute_with_outputs(
+        SP_GET_DQ_RULE, driver, connstring, database,
+        SilverLayerEntityId=SilverLayerEntityId)
+    dq_rules = dq_response["result_sets"][0] if dq_response["result_sets"] else []
 
 dfDataChanged, dfQuarantine, dq_results = run_data_quality_rules(dfDataChanged, dq_rules)
 

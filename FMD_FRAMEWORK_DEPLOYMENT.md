@@ -306,7 +306,9 @@ The model does not add row-level security or inherit each viewer's source-system
 
 ### Data cleansing logging and reporting
 
-Bronze and Silver loaders record each attempted cleansing rule through `logging.sp_AuditCleansing` into `logging.CleansingExecution`. Each row includes the configured function, columns and parameters, immutable rule snapshot/hash, ordinal, layer/entity, run context, status, invocation duration and immediate error details. Retries remain separate attempts. This is execution-only auditing: it does not collect source records, before/after values or changed-row counts, and it adds no Spark actions solely for logging.
+**DCR-000: Standardized Data Cleansing Observability.** Cleansing reporting is a capability of the FMD control plane, not a separate implementation in each notebook or pipeline. Reusable cleansing components generate consistent telemetry for centralized reporting used by technical operations and business data stewardship.
+
+Bronze and Silver loaders record each attempted cleansing rule through `logging.sp_AuditCleansing` into `logging.CleansingExecution`. Each row includes the configured function, columns and parameters, immutable rule snapshot/hash, ordinal, layer/entity, run context, status, invocation duration and immediate error details. Retries remain separate attempts. Default auditing remains execution-only and adds no Spark actions solely for logging. Opt-in exact record measurement adds Spark work and stores aggregate counts and validation configuration, never source records or before/after record values.
 
 **Applied** means the function returned a DataFrame, not that deferred Spark evaluation or the eventual table write succeeded. **Error** means an immediate configuration or invocation failure; subsequent Spark failures remain in the existing notebook/pipeline logs. Duration excludes audit serialization/SQL logging and downstream Spark work. Invalid configuration now fails explicitly instead of skipping an invalid rule; an unparseable top-level configuration is recorded with ordinal `0`. If audit persistence fails, a successful invocation fails explicitly; an already-failing rule keeps its original exception and adds the audit failure as diagnostic context.
 
@@ -318,9 +320,35 @@ Setup can also create or update **SM_FMD_DATA_CLEANSING** and **FMD Data Cleansi
 deploy_data_cleansing_reporting = True
 ```
 
-This setting controls reporting deployment only; it does not disable loader auditing. The DirectQuery model reads four `reporting.vw_Cleansing*` views with Entity, Rule and Date dimensions. The report provides **Cleansing overview**, **Cleansing trends**, and **Entity and rule detail** pages with synchronized date/layer slicers and function/status/run filters in the filter pane. Application rate is Applied attempts divided by all attempts, not a data-quality score or overall pipeline-success rate. No attempts produces a blank rate; an all-error selection produces zero. Timestamps follow database time; totals include repeated attempts. Missing/deleted entities and changed rule snapshots remain visible.
+This setting controls reporting deployment only; it does not disable loader auditing. The DirectQuery model reads four `reporting.vw_Cleansing*` views with Entity, Rule and Date dimensions. The report provides **Cleansing overview**, **Cleansing trends**, **Entity and rule detail**, and **Cleansing outcomes** pages with synchronized date/layer slicers and function/status/run/domain/measurement-status filters in the filter pane. Application rate is Applied attempts divided by all attempts, not a data-quality score or overall pipeline-success rate. No attempts produces a blank rate; an all-error selection produces zero. Timestamps follow database time; totals include repeated attempts. Missing/deleted entities and changed rule snapshots remain visible.
 
-All three pages share the Data Quality report's FMD cover wallpaper, teal (`#0F766E`) canvas at 30% transparency, upper-left logo, typography, white KPI panels and mint/teal navigation. Status colors remain consistent: Applied uses green, Error uses red and Unknown uses navy.
+All pages share the Data Quality report's FMD cover wallpaper, teal (`#0F766E`) canvas at 30% transparency, upper-left logo, typography, white KPI panels and mint/teal navigation. Status colors remain consistent: Applied uses green, Error uses red and Unknown uses navy.
+
+**Record outcomes and stewardship.** Exact measurement requires stable, unique, non-null record keys and a row-preserving transformation. **Affected Records** counts records whose configured columns changed. **Corrected Records** counts changed records passing every explicitly associated DQ validation after cleansing. **Unresolved Records** counts all records still failing any associated validation afterwards; it is not restricted to changed records. Without explicit DQ associations, affected counts can be measured but correction and unresolved outcomes remain unknown.
+
+Paired validation evaluates exactly the same associated DQ rules against the same record population before and after the cleansing rule. **Quality Before (%)** and **Quality After (%)** are pass rates for that validation set, not estate-wide quality scores. **Quality Improvement (pp)** is their percentage-point difference; negative values mean deterioration. Aggregated rates use only attempts with both paired results, weighted by their evaluated populations. Correction rate uses only affected populations with known correction outcomes.
+
+Report totals are **record observations per rule attempt**, not distinct source records across rules, retries or executions. A record can contribute multiple times. Measurement coverage shows how many attempts have exact comparison; disabled, unsupported and failed measurements must not be interpreted as zero corrections. Blank outcomes mean unknown or unmeasured, while measured zero is a real observation. Domain and measurement/validation configuration are captured with the execution for historical traceability. These measurements materialize the comparison, but do not certify a subsequent Delta table write or overall pipeline success.
+
+**Enable exact measurement per entity.** Configure `integration.CleansingObservability` through `integration.sp_UpsertCleansingObservability`. No configuration row, or `Enabled = 0`, leaves Spark measurement disabled. Choose the registered Bronze or Silver entity ID and explicitly assign a business domain. `ValidationRules` is a JSON array associating a 1-based cleansing rule ordinal with its DQ validations; repeated ordinals are invalid. After defining `@YourSilverEntityId`, for example:
+
+```sql
+EXEC integration.sp_UpsertCleansingObservability
+    @EntityLayer = 'Silver',
+    @EntityId = @YourSilverEntityId,
+    @Enabled = 1,
+    @DomainName = N'Sales',
+    @ValidationRules = N'[
+      {"ordinal":2,"rules":[
+        {"RuleName":"Backorder flag present","RuleType":"not_null",
+         "Columns":"IsUndersupplyBackordered","Parameters":null}
+      ]}
+    ]';
+```
+
+Inline DQ definitions work for either layer. Silver associations can instead reference an active configured DQ rule using `{"DataQualityRuleId":17}` inside `rules`; replace the example ID with the actual rule ID. Supported record-level validation types are `not_null`, `unique`, `range`, `regex`, `accepted_values`, `length`, and `custom_expression`. The shared Silver DQ predicate evaluator supplies the same validation semantics. Table-level `row_count` validation is unsupported for record outcomes.
+
+Primary keys come from the linked `BronzeLayerEntity.PrimaryKeys`, including for Silver measurements. Missing/duplicate/null keys, changed key values or types, added/dropped records, missing configured columns and unsupported validations produce **Unsupported** measurement with null counts. Configuration, Spark or validation execution errors produce **Error**, are audited explicitly and are raised. Column values use null-safe comparison; changing a configured column's data type counts that population as affected. Baselines are materialized before comparison, and temporary persisted DataFrames are released after measurement.
 
 Both artifacts are listed in `config\item_deployment.json`. Setup deploys them once through the dedicated cleansing reporting path after SQL deployment; the generic semantic-model/report loops skip these entries to preserve their verified source parameters, report binding and reporting toggle.
 
@@ -328,7 +356,9 @@ Setup substitutes the provisioned SQL server/database in the deployment payload,
 
 The deploying identity needs workspace Contributor access. The loader's SQL identity needs `EXECUTE` on `logging.sp_AuditCleansing`; the reporting source identity needs `SELECT` on the four reporting views. Configure credentials under the semantic model's **Settings > Gateway and cloud connections** if required by Fabric. Setup does not grant these permissions. No row-level security is added, and source-system permissions are not inherited: limit model/report access appropriately, because configuration parameters and error text can be sensitive. Grant Build permission only when required.
 
-For local development, open `src\RPT_FMD_DATA_CLEANSING.pbip`, bound to the colocated semantic model. Replace its deliberate SQL source placeholders with a development database before querying locally. Keep production credentials and environment-specific values out of source control. After deployment, open all three pages and verify live data and filters in the development workspace before sharing the report.
+For local development, open `src\RPT_FMD_DATA_CLEANSING.pbip`, bound to the colocated semantic model. Replace its deliberate SQL source placeholders with a development database before querying locally. Keep production credentials and environment-specific values out of source control. After deployment, open all four pages and verify live data and filters in the development workspace before sharing the report.
+
+`tests\cleansing_outcomes_validation.dax` provides development-model checks for domain/status breakdowns, unmeasured outcomes and empty selections. Compare its measured totals with the reporting view under the same filters before sharing the report.
 
 ### Sales order cleansing demo
 

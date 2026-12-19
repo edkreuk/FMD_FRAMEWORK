@@ -296,6 +296,174 @@
               },
               "queryRef": "Cleansing Executions.Details",
               "nativeQueryRef": "Details"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Cleansing Executions"
+                    }
+                  },
+                  "Property": "Domain"
+                }
+              },
+              "queryRef": "Cleansing Executions.Domain",
+              "nativeQueryRef": "Domain"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Cleansing Executions"
+                    }
+                  },
+                  "Property": "Measurement Status"
+                }
+              },
+              "queryRef": "Cleansing Executions.Measurement Status",
+              "nativeQueryRef": "Measurement Status"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Cleansing Executions"
+                    }
+                  },
+                  "Property": "Measurement Details"
+                }
+              },
+              "queryRef": "Cleansing Executions.Measurement Details",
+              "nativeQueryRef": "Measurement Details"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Cleansing Executions"
+                    }
+                  },
+                  "Property": "Validation Rules"
+                }
+              },
+              "queryRef": "Cleansing Executions.Validation Rules",
+              "nativeQueryRef": "Validation Rules"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Cleansing Executions"
+                    }
+                  },
+                  "Property": "Measurement Configuration"
+                }
+              },
+              "queryRef": "Cleansing Executions.Measurement Configuration",
+              "nativeQueryRef": "Measurement Configuration"
+            },
+            {
+              "field": {
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Cleansing Executions"
+                    }
+                  },
+                  "Property": "Records Evaluated"
+                }
+              },
+              "queryRef": "Cleansing Executions.Records Evaluated",
+              "nativeQueryRef": "Records Evaluated"
+            },
+            {
+              "field": {
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Cleansing Executions"
+                    }
+                  },
+                  "Property": "Affected Records"
+                }
+              },
+              "queryRef": "Cleansing Executions.Affected Records",
+              "nativeQueryRef": "Affected Records"
+            },
+            {
+              "field": {
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Cleansing Executions"
+                    }
+                  },
+                  "Property": "Corrected Records"
+                }
+              },
+              "queryRef": "Cleansing Executions.Corrected Records",
+              "nativeQueryRef": "Corrected Records"
+            },
+            {
+              "field": {
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Cleansing Executions"
+                    }
+                  },
+                  "Property": "Unresolved Records"
+                }
+              },
+              "queryRef": "Cleansing Executions.Unresolved Records",
+              "nativeQueryRef": "Unresolved Records"
+            },
+            {
+              "field": {
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Cleansing Executions"
+                    }
+                  },
+                  "Property": "Failed Records Before"
+                }
+              },
+              "queryRef": "Cleansing Executions.Failed Records Before",
+              "nativeQueryRef": "Failed Records Before"
+            },
+            {
+              "field": {
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Cleansing Executions"
+                    }
+                  },
+                  "Property": "Failed Records After"
+                }
+              },
+              "queryRef": "Cleansing Executions.Failed Records After",
+              "nativeQueryRef": "Failed Records After"
+            },
+            {
+              "field": {
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Cleansing Executions"
+                    }
+                  },
+                  "Property": "Quality Improvement (pp)"
+                }
+              },
+              "queryRef": "Cleansing Executions.Quality Improvement (pp)",
+              "nativeQueryRef": "Quality Improvement (pp)"
             }
           ]
         }
