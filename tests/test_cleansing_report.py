@@ -76,11 +76,23 @@ class CleansingReportTests(unittest.TestCase):
                 styles = [node["textStyle"] for node in walk(header["visual"]["objects"])
                           if "textStyle" in node]
                 dq_style = next(n["textStyle"] for n in walk(dq_header) if "textStyle" in n)
-                self.assertEqual(styles[0], dq_style)
-                self.assertEqual(styles[1], dict(dq_style, fontSize="14pt"))
+                self.assertEqual(styles[0], dict(dq_style, color="#FFFFFF"))
+                self.assertEqual(styles[1], dict(dq_style, fontSize="14pt", color="#FFFFFF"))
                 nav = find(visuals, "pageNavigator")["visual"]
                 for key in ("text", "fill", "outline"):
                     self.assertEqual(nav["objects"].get(key), dq_nav["objects"][key])
+
+    def test_page_text_and_footers_are_white_and_left_aligned(self):
+        for page, visuals in self.pages:
+            textboxes = [v for v in visuals if v["visual"]["visualType"] == "textbox"]
+            self.assertEqual(len(textboxes), 3)
+            for container in textboxes:
+                with self.subTest(page=page["displayName"], visual=container["name"]):
+                    paragraphs = container["visual"]["objects"]["general"][0]["properties"]["paragraphs"]
+                    for paragraph in paragraphs:
+                        self.assertEqual(paragraph["horizontalTextAlignment"], "left")
+                        for run in paragraph["textRuns"]:
+                            self.assertEqual(run["textStyle"]["color"], "#FFFFFF")
 
     def test_kpi_panels_keep_measure_labels_and_matching_color_accents(self):
         for page, visuals in self.pages:
