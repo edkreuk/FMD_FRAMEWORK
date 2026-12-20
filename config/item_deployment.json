@@ -184,6 +184,16 @@
         "id": "3ac5ff4d-8288-425a-b442-91c18172fac9",
         "type": "Report"
     },
+    {
+        "name": "SM_FMD_DATA_CLEANSING.SemanticModel",
+        "id": "c0bb260b-a0a7-45bc-8e02-b1cd901287b2",
+        "type": "SemanticModel"
+    },
+    {
+        "name": "RPT_FMD_DATA_CLEANSING.Report",
+        "id": "618aa74c-4955-4927-b023-19c41f16eac9",
+        "type": "Report"
+    },
    {
         "name": "ENV_FMD.Environment",
         "id": "4c613d65-f566-4bf3-83be-7d8c773793cd",

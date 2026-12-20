@@ -27,7 +27,7 @@ EXEC [integration].[sp_UpsertSilverDataQualityRule]
      @Severity = 'Quarantine',
      @Description = 'Required purchase order fields must be populated';
 
--- The duplicate PurchaseOrderID in the demo CSV quarantines both copies.
+-- Demo keys must be unique to pass Bronze; retain the Silver uniqueness guard as well.
 EXEC [integration].[sp_UpsertSilverDataQualityRule]
      @SilverLayerEntityId = @SilverLayerEntityId,
      @RuleName = 'PurchaseOrderID unique',

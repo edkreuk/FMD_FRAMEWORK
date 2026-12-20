@@ -1,0 +1,12 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/gitIntegration/platformProperties/2.0.0/schema.json",
+  "metadata": {
+    "type": "SemanticModel",
+    "displayName": "SM_FMD_DATA_CLEANSING",
+    "description": "Bronze and Silver cleansing rule invocation audits. Applied does not certify downstream Spark execution."
+  },
+  "config": {
+    "version": "2.0",
+    "logicalId": "c0bb260b-a0a7-45bc-8e02-b1cd901287b2"
+  }
+}

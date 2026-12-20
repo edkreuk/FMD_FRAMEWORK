@@ -1,0 +1,11 @@
+relationship CleansingEntity
+	fromColumn: 'Cleansing Executions'.'Entity Key'
+	toColumn: Entity.'Entity Key'
+
+relationship CleansingRule
+	fromColumn: 'Cleansing Executions'.'Rule Key'
+	toColumn: Rule.'Rule Key'
+
+relationship CleansingDate
+	fromColumn: 'Cleansing Executions'.'Application Date'
+	toColumn: Date.Date

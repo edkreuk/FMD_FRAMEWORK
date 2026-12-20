@@ -1,0 +1,13 @@
+OrderID,CustomerID,SalespersonPersonID,PickedByPersonID,ContactPersonID,BackorderOrderID,OrderDate,ExpectedDeliveryDate,CustomerPurchaseOrderNumber,IsUndersupplyBackordered,Comments,DeliveryInstructions,InternalComments,PickingCompletedWhen,LastEditedBy,LastEditedWhen
+1,101,2,7,11,," 2026-12-01 ",2026-12-03,"  demo-so-001  ",0,"  RUSH   order  ","  side   DOOR  ",,"2026-12-02 09:00:00",1," 2026-12-02 09:05:00 "
+2,102,3,,12,,2026-12-02,2026-12-05,demo-so-002,1,"standard   RESTOCK",,"  Awaiting   stock  ",,2,2026-12-02 10:15:00
+3,103,2,8,13,,2026-12-03," 2026-12-06 "," demo-so-003 ",0,,"  reception   DESK ",,2026-12-04 11:30:00,1,2026-12-04 11:35:00
+4,104,4,,14,,2026-12-04,2026-12-07,demo-so-004,,"   ","   ","   ",,3,2026-12-04 12:45:00
+5,105,3,7,15,,2026-12-05,2026-12-08," Demo-So-005 ",0,"   gIFT   pack   "," leave   with   GOODS IN ","  Check   packaging ",2026-12-06 13:00:00,2,2026-12-06 13:10:00
+6,106,4,,16,,2026-12-06,2026-12-09,demo-so-006,1,"  Deliver   WITH   care ",,, ,3,2026-12-06 14:20:00
+7,107,2,8,17,,2026-12-07,2026-12-10,"  demo-so-007",0,"repeat CUSTOMER","  loading   BAY 2 ",,2026-12-08 08:15:00,1,2026-12-08 08:20:00
+8,108,3,,18,,2026-12-08,2026-12-11,demo-so-008,,"  ","  CALL   on arrival "," Hold   for   collection ",,2,2026-12-08 09:30:00
+9,102,4,,12,2,2026-12-09,2026-12-12,"demo-so-009  ",1,"backorder   RELEASE",,"  Original   order 2 ",,3,2026-12-09 10:40:00
+10,110,2,7,20,,2026-12-10,2026-12-13,demo-so-010,0,"  stock   REPLENISHMENT ","  main   entrance  ",,2026-12-11 11:45:00,1,2026-12-11 11:50:00
+11,111,3,,21,,2026-12-11,2026-12-14," Demo-so-011 ",,"collection   ORDER","   ","  No   courier needed ",,2,2026-12-11 12:55:00
+12,112,4,8,22,,2026-12-12,2026-12-15,demo-so-012,0,,"  warehouse   OFFICE ",,2026-12-13 13:00:00,3," 2026-12-13 13:05:00 "

@@ -1,0 +1,47 @@
+/// One layer-qualified entity, including removed entities appearing in the audit history.
+table Entity
+
+	column 'Entity Key'
+		dataType: string
+		isHidden
+		summarizeBy: none
+		sourceColumn: Entity Key
+
+	column Entity
+		dataType: string
+		summarizeBy: none
+		sourceColumn: Entity
+
+	column Layer
+		dataType: string
+		summarizeBy: none
+		sourceColumn: Layer
+
+	column 'Data Source'
+		dataType: string
+		summarizeBy: none
+		sourceColumn: Data Source
+
+	column Lakehouse
+		dataType: string
+		summarizeBy: none
+		sourceColumn: Lakehouse
+
+	column Workspace
+		dataType: string
+		summarizeBy: none
+		sourceColumn: Workspace
+
+	column 'Is Active'
+		dataType: boolean
+		summarizeBy: none
+		sourceColumn: Is Active
+
+	partition Entity = m
+		mode: directQuery
+		source =
+				let
+				    Source = Sql.Database(SqlServer, SqlDatabase),
+				    Data = Source{[Schema="reporting", Item="vw_CleansingEntity"]}[Data]
+				in
+				    Data

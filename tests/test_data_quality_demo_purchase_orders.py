@@ -39,8 +39,6 @@ class PurchaseOrderDemoTests(unittest.TestCase):
         self.assertEqual(len(self.rows), 12)
 
     def test_demo_rows_exercise_each_documented_rule_failure(self):
-        ids = [row["PurchaseOrderID"] for row in self.rows]
-        self.assertLess(len(set(ids)), len(ids))
         self.assertTrue(any(not row["SupplierID"] for row in self.rows))
         self.assertTrue(any(int(row["SupplierID"] or 0) < 0 for row in self.rows))
         self.assertTrue(any(int(row["DeliveryMethodID"]) < 1 for row in self.rows))
@@ -50,6 +48,17 @@ class PurchaseOrderDemoTests(unittest.TestCase):
             for row in self.rows
         ))
         self.assertTrue(any(row["LastEditedBy"] not in {"1", "2", "3"} for row in self.rows))
+
+    def test_both_demo_order_files_have_unique_primary_keys(self):
+        for file_name, primary_key in (
+                ("demo_Purchasing_PurchaseOrders.csv", "PurchaseOrderID"),
+                ("demo_Sales_Orders.csv", "OrderID")):
+            with self.subTest(file_name=file_name):
+                with (ROOT / "demodata" / file_name).open(newline="", encoding="utf-8-sig") as file:
+                    keys = [int(row[primary_key]) for row in csv.DictReader(file)]
+                self.assertTrue(keys)
+                self.assertEqual(len(keys), len(set(keys)),
+                                 "Bronze rejects duplicate primary keys before demo rules can execute")
 
     def test_rules_target_registered_entity_and_cover_demo_issues(self):
         self.assertIn("@Schema NVARCHAR(100) = 'demo_Purchasing'", self.rules)

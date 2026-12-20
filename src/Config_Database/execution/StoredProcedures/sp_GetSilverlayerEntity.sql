@@ -1,4 +1,3 @@
-
 CREATE   PROCEDURE [execution].[sp_GetSilverlayerEntity]
 (    @WorkspaceId UNIQUEIDENTIFIER  
     )
