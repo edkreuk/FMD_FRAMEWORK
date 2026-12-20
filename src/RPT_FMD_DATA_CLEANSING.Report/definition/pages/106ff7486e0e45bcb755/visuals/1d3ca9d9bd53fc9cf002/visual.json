@@ -21,6 +21,13 @@
                   "Value": "false"
                 }
               }
+            },
+            "text": {
+              "expr": {
+                "Literal": {
+                  "Value": "'Cleansing Overview'"
+                }
+              }
             }
           }
         }
@@ -117,7 +124,7 @@
             "altText": {
               "expr": {
                 "Literal": {
-                  "Value": "'Monitor cleansing rule applications'"
+                  "Value": "'Cleansing Overview'"
                 }
               }
             }
@@ -133,10 +140,23 @@
               {
                 "textRuns": [
                   {
-                    "value": "Monitor cleansing rule applications",
+                    "value": "Cleansing Overview",
                     "textStyle": {
                       "fontFamily": "Segoe UI Semibold",
                       "fontSize": "28pt",
+                      "color": "#F8FAFC"
+                    }
+                  }
+                ],
+                "horizontalTextAlignment": "left"
+              },
+              {
+                "textRuns": [
+                  {
+                    "value": "Platform operations and data governance",
+                    "textStyle": {
+                      "fontFamily": "Segoe UI Semibold",
+                      "fontSize": "14pt",
                       "color": "#F8FAFC"
                     }
                   }

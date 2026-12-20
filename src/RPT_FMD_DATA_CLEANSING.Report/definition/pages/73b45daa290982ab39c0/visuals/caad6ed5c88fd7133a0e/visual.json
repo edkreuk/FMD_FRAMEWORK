@@ -3,9 +3,9 @@
   "name": "caad6ed5c88fd7133a0e",
   "position": {
     "x": 32,
-    "y": 640,
+    "y": 681,
     "width": 1856,
-    "height": 320,
+    "height": 279,
     "z": 10000,
     "tabOrder": 10000
   },
@@ -18,7 +18,7 @@
             "altText": {
               "expr": {
                 "Literal": {
-                  "Value": "'Stewardship: measured outcomes by domain, dataset and rule'"
+                  "Value": "'Unresolved observations and quality outcomes by domain and dataset'"
                 }
               }
             }
@@ -72,7 +72,7 @@
             "text": {
               "expr": {
                 "Literal": {
-                  "Value": "'Stewardship: measured outcomes by domain, dataset and rule'"
+                  "Value": "'Unresolved observations and quality outcomes by domain and dataset'"
                 }
               }
             },
@@ -239,6 +239,34 @@
                       "Entity": "Cleansing Executions"
                     }
                   },
+                  "Property": "Quality Before (%)"
+                }
+              },
+              "queryRef": "Cleansing Executions.Quality Before (%)",
+              "nativeQueryRef": "Quality Before (%)"
+            },
+            {
+              "field": {
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Cleansing Executions"
+                    }
+                  },
+                  "Property": "Quality After (%)"
+                }
+              },
+              "queryRef": "Cleansing Executions.Quality After (%)",
+              "nativeQueryRef": "Quality After (%)"
+            },
+            {
+              "field": {
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Cleansing Executions"
+                    }
+                  },
                   "Property": "Quality Improvement (pp)"
                 }
               },
@@ -305,6 +333,8 @@
             "queryRefs": [
               "Cleansing Executions.Domain"
             ],
+            "isCollapsed": false,
+            "isPinned": true,
             "identityKeys": [
               {
                 "Column": {
@@ -316,13 +346,14 @@
                   "Property": "Domain"
                 }
               }
-            ],
-            "isCollapsed": false
+            ]
           },
           {
             "queryRefs": [
               "Entity.Entity"
             ],
+            "isCollapsed": false,
+            "isPinned": true,
             "identityKeys": [
               {
                 "Column": {
@@ -334,13 +365,14 @@
                   "Property": "Entity"
                 }
               }
-            ],
-            "isCollapsed": false
+            ]
           },
           {
             "queryRefs": [
               "Entity.Layer"
             ],
+            "isCollapsed": false,
+            "isPinned": true,
             "identityKeys": [
               {
                 "Column": {
@@ -352,13 +384,14 @@
                   "Property": "Layer"
                 }
               }
-            ],
-            "isCollapsed": false
+            ]
           },
           {
             "queryRefs": [
               "Rule.Function"
             ],
+            "isCollapsed": false,
+            "isPinned": true,
             "identityKeys": [
               {
                 "Column": {
@@ -370,10 +403,10 @@
                   "Property": "Function"
                 }
               }
-            ],
-            "isCollapsed": false
+            ]
           }
-        ]
+        ],
+        "root": {}
       }
     ],
     "objects": {

@@ -1,7 +1,7 @@
 {
   "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/page/2.1.0/schema.json",
   "name": "73b45daa290982ab39c0",
-  "displayName": "Cleansing outcomes",
+  "displayName": "Data Quality and Stewardship",
   "displayOption": "FitToPage",
   "height": 1080,
   "width": 1920,

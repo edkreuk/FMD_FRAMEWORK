@@ -73,11 +73,11 @@ class CleansingReportTests(unittest.TestCase):
                 self.assertEqual(header["position"]["x"], dq_header["position"]["x"])
                 self.assertEqual(header["visual"]["visualContainerObjects"]["background"],
                                  dq_header["visual"]["visualContainerObjects"]["background"])
-                for node in walk(header["visual"]["objects"]):
-                    if "textStyle" in node:
-                        dq_style = next(n["textStyle"] for n in walk(dq_header)
-                                        if "textStyle" in n)
-                        self.assertEqual(node["textStyle"], dq_style)
+                styles = [node["textStyle"] for node in walk(header["visual"]["objects"])
+                          if "textStyle" in node]
+                dq_style = next(n["textStyle"] for n in walk(dq_header) if "textStyle" in n)
+                self.assertEqual(styles[0], dq_style)
+                self.assertEqual(styles[1], dict(dq_style, fontSize="14pt"))
                 nav = find(visuals, "pageNavigator")["visual"]
                 for key in ("text", "fill", "outline"):
                     self.assertEqual(nav["objects"].get(key), dq_nav["objects"][key])
@@ -90,9 +90,11 @@ class CleansingReportTests(unittest.TestCase):
                     continue
                 with self.subTest(page=page["displayName"], visual=container["name"]):
                     objects = visual["objects"]
-                    projection = visual["query"]["queryState"]["Data"]["projections"][0]
-                    self.assertEqual(objects["label"][0]["properties"]["text"]["expr"]
-                                     ["Literal"]["Value"], f"'{projection['nativeQueryRef']}'")
+                    projections = visual["query"]["queryState"]["Data"]["projections"]
+                    labels = objects["label"][0]["properties"]
+                    self.assertEqual(labels["show"]["expr"]["Literal"]["Value"], "true")
+                    self.assertNotIn("text", labels)
+                    self.assertGreaterEqual(len(projections), 2)
                     self.assertEqual(objects["accentBar"][0]["properties"]["color"],
                                      objects["value"][0]["properties"]["fontColor"])
                     for key in ("label", "accentBar", "fillCustom", "outline"):
@@ -140,11 +142,11 @@ class CleansingReportTests(unittest.TestCase):
         for _,visuals in self.pages:
             groups=[v["visual"]["syncGroup"]["groupName"] for v in visuals if "syncGroup" in v["visual"]]
             self.assertEqual(sorted(groups), ["Cleansingdates","Cleansinglayer"])
-        detail = next(v for p,v in self.pages if p["displayName"]=="Entity and rule detail")
+        detail = next(v for p,v in self.pages if p["displayName"]=="Cleansing Execution Details")
         audit = next(v for v in detail if v["visual"]["visualType"]=="tableEx")
         properties={n.get("Property") for n in walk(audit)}
         self.assertTrue({"Execution Id","Application Time","Configured Columns","Parameters",
-                         "Pipeline Run","Details","Rule Ordinal"}.issubset(properties))
+                         "Pipeline Run","Notebook Run","Details","Rule Ordinal"}.issubset(properties))
         for _,visuals in self.pages:
             for v in visuals:
                 if v["visual"]["visualType"]=="pivotTable":
@@ -170,7 +172,7 @@ class CleansingReportTests(unittest.TestCase):
 
     def test_outcomes_are_bound_to_record_measurements_and_explicit_domain(self):
         page, visuals = next((p, v) for p, v in self.pages
-                             if p["displayName"] == "Cleansing outcomes")
+                             if p["displayName"] == "Data Quality and Stewardship")
         properties = {n.get("Property") for n in walk(visuals)}
         self.assertTrue({"Domain", "Measurement Status", "Affected Records",
                          "Corrected Records", "Unresolved Records", "Measurement Coverage (%)",
@@ -188,11 +190,47 @@ class CleansingReportTests(unittest.TestCase):
         self.assertEqual(categories, {"'Measured'", "'NotEnabled'", "'Unsupported'", "'Error'"})
         texts = [n["value"] for n in walk(visuals) if isinstance(n.get("value"), str)]
         self.assertTrue(any("Blank means unmeasured" in text for text in texts))
-        detail = next(v for p, v in self.pages if p["displayName"] == "Entity and rule detail")
+        detail = next(v for p, v in self.pages if p["displayName"] == "Cleansing Execution Details")
         audit = next(v for v in detail if v["visual"]["visualType"] == "tableEx")
         self.assertTrue({"Execution Id", "Domain", "Measurement Status", "Measurement Details",
                          "Validation Rules", "Measurement Configuration", "Affected Records",
                          "Unresolved Records"}.issubset({n.get("Property") for n in walk(audit)}))
+
+    def test_requested_page_order_uses_available_metrics_without_inventing_issues(self):
+        self.assertEqual([p["displayName"] for p, _ in self.pages], [
+            "Cleansing Overview", "Cleansing Rule Analysis",
+            "Data Quality and Stewardship", "Cleansing Execution Details"])
+        overview = self.pages[0][1]
+        properties = {n.get("Property") for n in walk(overview)}
+        self.assertTrue({"Records Evaluated", "Affected Records", "Cleansing Rate (%)",
+                         "Failed Cleansing Runs", "Quality Before (%)", "Quality After (%)",
+                         "Domain", "Entity", "Function"}.issubset(properties))
+        ranked = next(v for v in overview if v["visual"]["visualType"] == "pivotTable")
+        sort = ranked["visual"]["query"]["sortDefinition"]["sort"][0]
+        self.assertEqual(sort["direction"], "Descending")
+        self.assertEqual(sort["field"]["Measure"]["Property"], "Cleansing Rate (%)")
+
+        rules = self.pages[1][1]
+        properties = {n.get("Property") for n in walk(rules)}
+        self.assertTrue({"Rule Ordinal", "Rule Applications", "Affected Records",
+                         "Corrected Records", "Correction Rate (%)", "Error Applications",
+                         "Average Invocation Duration (ms)"}.issubset(properties))
+        limitations = [
+            ["Rejected records are not tracked", "not distinct records processed"],
+            ["repeated corrections are not tracked"],
+            ["severity", "SLA compliance", "not distinct open issues", "Silver DQ is separate"],
+            ["Rejected-record references", "full pipeline activity details", "not collected"],
+        ]
+        unsupported_fields = {"Rejected Records", "Open Issues", "Severity", "SLA Compliance",
+                              "Repeated Corrections", "Rejected Record References"}
+        for (page, visuals), required in zip(self.pages, limitations):
+            with self.subTest(page=page["displayName"]):
+                texts = " ".join(n["value"] for n in walk(visuals)
+                                 if isinstance(n.get("value"), str))
+                for phrase in required:
+                    self.assertIn(phrase, texts)
+                fields = {n.get("Property") for n in walk(visuals)}
+                self.assertFalse(fields & unsupported_fields)
 
 
 if __name__ == "__main__":

@@ -21,6 +21,13 @@
                   "Value": "false"
                 }
               }
+            },
+            "text": {
+              "expr": {
+                "Literal": {
+                  "Value": "'Repeated attempts remain separate. Audit contains configuration and aggregates, never source-record values.'"
+                }
+              }
             }
           }
         }
@@ -117,7 +124,7 @@
             "altText": {
               "expr": {
                 "Literal": {
-                  "Value": "'Repeated attempts remain separate. Opt-in counts are record observations; no record values are captured.'"
+                  "Value": "'Repeated attempts remain separate. Audit contains configuration and aggregates, never source-record values.'"
                 }
               }
             }
@@ -133,7 +140,7 @@
               {
                 "textRuns": [
                   {
-                    "value": "Repeated attempts remain separate. Opt-in counts are record observations; no record values are captured.",
+                    "value": "Repeated attempts remain separate. Audit contains configuration and aggregates, never source-record values.",
                     "textStyle": {
                       "fontFamily": "Segoe UI Semibold",
                       "fontSize": "14pt",

@@ -21,6 +21,13 @@
                   "Value": "false"
                 }
               }
+            },
+            "text": {
+              "expr": {
+                "Literal": {
+                  "Value": "'Cleansing Execution Details'"
+                }
+              }
             }
           }
         }
@@ -117,7 +124,7 @@
             "altText": {
               "expr": {
                 "Literal": {
-                  "Value": "'Inspect entity and rule execution history'"
+                  "Value": "'Cleansing Execution Details'"
                 }
               }
             }
@@ -133,10 +140,23 @@
               {
                 "textRuns": [
                   {
-                    "value": "Inspect entity and rule execution history",
+                    "value": "Cleansing Execution Details",
                     "textStyle": {
                       "fontFamily": "Segoe UI Semibold",
                       "fontSize": "28pt",
+                      "color": "#F8FAFC"
+                    }
+                  }
+                ],
+                "horizontalTextAlignment": "left"
+              },
+              {
+                "textRuns": [
+                  {
+                    "value": "Data engineers and operations",
+                    "textStyle": {
+                      "fontFamily": "Segoe UI Semibold",
+                      "fontSize": "14pt",
                       "color": "#F8FAFC"
                     }
                   }

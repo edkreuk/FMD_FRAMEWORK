@@ -3,9 +3,9 @@
   "name": "bd10b06603d9ec7d2aca",
   "position": {
     "x": 32,
-    "y": 208,
+    "y": 417,
     "width": 912,
-    "height": 408,
+    "height": 240,
     "z": 3000,
     "tabOrder": 3000
   },
@@ -18,7 +18,7 @@
             "altText": {
               "expr": {
                 "Literal": {
-                  "Value": "'How does application volume vary by status over time?'"
+                  "Value": "'Rule applications and invocation errors over time'"
                 }
               }
             }
@@ -72,7 +72,7 @@
             "text": {
               "expr": {
                 "Literal": {
-                  "Value": "'How does application volume vary by status over time?'"
+                  "Value": "'Rule applications and invocation errors over time'"
                 }
               }
             },

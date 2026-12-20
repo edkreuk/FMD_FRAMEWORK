@@ -3,7 +3,7 @@
   "name": "9321a431936bb5d6a00f",
   "position": {
     "x": 32,
-    "y": 376,
+    "y": 417,
     "width": 912,
     "height": 240,
     "z": 8000,
@@ -18,7 +18,7 @@
             "altText": {
               "expr": {
                 "Literal": {
-                  "Value": "'Paired quality: identical validation rules and populations'"
+                  "Value": "'Paired quality trends for associated cleansing validations'"
                 }
               }
             }
@@ -72,7 +72,7 @@
             "text": {
               "expr": {
                 "Literal": {
-                  "Value": "'Paired quality: identical validation rules and populations'"
+                  "Value": "'Paired quality trends for associated cleansing validations'"
                 }
               }
             },

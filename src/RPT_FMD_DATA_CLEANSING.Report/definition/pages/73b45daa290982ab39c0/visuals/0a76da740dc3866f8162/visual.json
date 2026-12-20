@@ -25,7 +25,7 @@
             "text": {
               "expr": {
                 "Literal": {
-                  "Value": "'Measure corrections and remaining issues'"
+                  "Value": "'Data Quality and Stewardship'"
                 }
               }
             }
@@ -124,7 +124,7 @@
             "altText": {
               "expr": {
                 "Literal": {
-                  "Value": "'Measure corrections and remaining issues'"
+                  "Value": "'Data Quality and Stewardship'"
                 }
               }
             }
@@ -140,10 +140,23 @@
               {
                 "textRuns": [
                   {
-                    "value": "Measure corrections and remaining issues",
+                    "value": "Data Quality and Stewardship",
                     "textStyle": {
                       "fontFamily": "Segoe UI Semibold",
                       "fontSize": "28pt",
+                      "color": "#F8FAFC"
+                    }
+                  }
+                ],
+                "horizontalTextAlignment": "left"
+              },
+              {
+                "textRuns": [
+                  {
+                    "value": "Data stewards and domain owners",
+                    "textStyle": {
+                      "fontFamily": "Segoe UI Semibold",
+                      "fontSize": "14pt",
                       "color": "#F8FAFC"
                     }
                   }

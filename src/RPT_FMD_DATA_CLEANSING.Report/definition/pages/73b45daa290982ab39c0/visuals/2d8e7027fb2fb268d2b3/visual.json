@@ -4,8 +4,8 @@
   "position": {
     "x": 976,
     "y": 208,
-    "width": 448,
-    "height": 152,
+    "width": 912,
+    "height": 97,
     "z": 6000,
     "tabOrder": 6000
   },
@@ -25,7 +25,7 @@
             "text": {
               "expr": {
                 "Literal": {
-                  "Value": "'Records still failing associated DQ validation'"
+                  "Value": "'Observed cleansing metrics: Quality Before (%), Quality After (%), Quality Improvement (pp)'"
                 }
               }
             },
@@ -70,7 +70,7 @@
             "show": {
               "expr": {
                 "Literal": {
-                  "Value": "true"
+                  "Value": "false"
                 }
               }
             },
@@ -206,10 +206,33 @@
             "altText": {
               "expr": {
                 "Literal": {
-                  "Value": "'Records still failing associated DQ validation'"
+                  "Value": "'Observed cleansing metrics: Quality Before (%), Quality After (%), Quality Improvement (pp)'"
                 }
               }
             }
+          }
+        }
+      ],
+      "spacing": [
+        {
+          "properties": {
+            "customizeSpacing": {
+              "expr": {
+                "Literal": {
+                  "Value": "true"
+                }
+              }
+            },
+            "verticalSpacing": {
+              "expr": {
+                "Literal": {
+                  "Value": "2D"
+                }
+              }
+            }
+          },
+          "selector": {
+            "id": "default"
           }
         }
       ]
@@ -226,11 +249,39 @@
                       "Entity": "Cleansing Executions"
                     }
                   },
-                  "Property": "Unresolved Records"
+                  "Property": "Quality Before (%)"
                 }
               },
-              "queryRef": "Cleansing Executions.Unresolved Records",
-              "nativeQueryRef": "Unresolved Records"
+              "queryRef": "Cleansing Executions.Quality Before (%)",
+              "nativeQueryRef": "Quality Before (%)"
+            },
+            {
+              "field": {
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Cleansing Executions"
+                    }
+                  },
+                  "Property": "Quality After (%)"
+                }
+              },
+              "queryRef": "Cleansing Executions.Quality After (%)",
+              "nativeQueryRef": "Quality After (%)"
+            },
+            {
+              "field": {
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Cleansing Executions"
+                    }
+                  },
+                  "Property": "Quality Improvement (pp)"
+                }
+              },
+              "queryRef": "Cleansing Executions.Quality Improvement (pp)",
+              "nativeQueryRef": "Quality Improvement (pp)"
             }
           ]
         }
@@ -252,7 +303,7 @@
                 "color": {
                   "expr": {
                     "Literal": {
-                      "Value": "'#B42318'"
+                      "Value": "'#0B2A4A'"
                     }
                   }
                 }
@@ -261,7 +312,7 @@
             "showBlankAs": {
               "expr": {
                 "Literal": {
-                  "Value": "'Not measured'"
+                  "Value": "'Not observed'"
                 }
               }
             }
@@ -278,13 +329,6 @@
               "expr": {
                 "Literal": {
                   "Value": "true"
-                }
-              }
-            },
-            "text": {
-              "expr": {
-                "Literal": {
-                  "Value": "'Unresolved Records'"
                 }
               }
             },
@@ -328,6 +372,34 @@
                   "Value": "0D"
                 }
               }
+            },
+            "style": {
+              "expr": {
+                "Literal": {
+                  "Value": "'Table'"
+                }
+              }
+            },
+            "orientation": {
+              "expr": {
+                "Literal": {
+                  "Value": "'1'"
+                }
+              }
+            },
+            "rowCount": {
+              "expr": {
+                "Literal": {
+                  "Value": "1L"
+                }
+              }
+            },
+            "columnCount": {
+              "expr": {
+                "Literal": {
+                  "Value": "3L"
+                }
+              }
             }
           },
           "selector": {
@@ -364,7 +436,7 @@
                 "color": {
                   "expr": {
                     "Literal": {
-                      "Value": "'#B42318'"
+                      "Value": "'#0B2A4A'"
                     }
                   }
                 }
@@ -417,6 +489,22 @@
               "expr": {
                 "Literal": {
                   "Value": "false"
+                }
+              }
+            }
+          },
+          "selector": {
+            "id": "default"
+          }
+        }
+      ],
+      "padding": [
+        {
+          "properties": {
+            "paddingUniform": {
+              "expr": {
+                "Literal": {
+                  "Value": "8D"
                 }
               }
             }

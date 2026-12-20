@@ -4,8 +4,8 @@
   "position": {
     "x": 32,
     "y": 208,
-    "width": 600,
-    "height": 144,
+    "width": 912,
+    "height": 97,
     "z": 3000,
     "tabOrder": 3000
   },
@@ -25,7 +25,7 @@
             "text": {
               "expr": {
                 "Literal": {
-                  "Value": "''"
+                  "Value": "'Observed cleansing metrics: Records Evaluated, Affected Records, Cleansing Rate (%)'"
                 }
               }
             },
@@ -70,7 +70,7 @@
             "show": {
               "expr": {
                 "Literal": {
-                  "Value": "true"
+                  "Value": "false"
                 }
               }
             },
@@ -206,10 +206,33 @@
             "altText": {
               "expr": {
                 "Literal": {
-                  "Value": "'How many rule attempts were recorded?'"
+                  "Value": "'Observed cleansing metrics: Records Evaluated, Affected Records, Cleansing Rate (%)'"
                 }
               }
             }
+          }
+        }
+      ],
+      "spacing": [
+        {
+          "properties": {
+            "customizeSpacing": {
+              "expr": {
+                "Literal": {
+                  "Value": "true"
+                }
+              }
+            },
+            "verticalSpacing": {
+              "expr": {
+                "Literal": {
+                  "Value": "2D"
+                }
+              }
+            }
+          },
+          "selector": {
+            "id": "default"
           }
         }
       ]
@@ -226,11 +249,39 @@
                       "Entity": "Cleansing Executions"
                     }
                   },
-                  "Property": "Rule Applications"
+                  "Property": "Records Evaluated"
                 }
               },
-              "queryRef": "Cleansing Executions.Rule Applications",
-              "nativeQueryRef": "Rule Applications"
+              "queryRef": "Cleansing Executions.Records Evaluated",
+              "nativeQueryRef": "Records Evaluated"
+            },
+            {
+              "field": {
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Cleansing Executions"
+                    }
+                  },
+                  "Property": "Affected Records"
+                }
+              },
+              "queryRef": "Cleansing Executions.Affected Records",
+              "nativeQueryRef": "Affected Records"
+            },
+            {
+              "field": {
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Cleansing Executions"
+                    }
+                  },
+                  "Property": "Cleansing Rate (%)"
+                }
+              },
+              "queryRef": "Cleansing Executions.Cleansing Rate (%)",
+              "nativeQueryRef": "Cleansing Rate (%)"
             }
           ]
         }
@@ -261,7 +312,7 @@
             "showBlankAs": {
               "expr": {
                 "Literal": {
-                  "Value": "'No results'"
+                  "Value": "'Not observed'"
                 }
               }
             }
@@ -278,13 +329,6 @@
               "expr": {
                 "Literal": {
                   "Value": "true"
-                }
-              }
-            },
-            "text": {
-              "expr": {
-                "Literal": {
-                  "Value": "'Rule Applications'"
                 }
               }
             },
@@ -326,6 +370,34 @@
               "expr": {
                 "Literal": {
                   "Value": "0D"
+                }
+              }
+            },
+            "style": {
+              "expr": {
+                "Literal": {
+                  "Value": "'Table'"
+                }
+              }
+            },
+            "orientation": {
+              "expr": {
+                "Literal": {
+                  "Value": "'1'"
+                }
+              }
+            },
+            "rowCount": {
+              "expr": {
+                "Literal": {
+                  "Value": "1L"
+                }
+              }
+            },
+            "columnCount": {
+              "expr": {
+                "Literal": {
+                  "Value": "3L"
                 }
               }
             }
@@ -417,6 +489,22 @@
               "expr": {
                 "Literal": {
                   "Value": "false"
+                }
+              }
+            }
+          },
+          "selector": {
+            "id": "default"
+          }
+        }
+      ],
+      "padding": [
+        {
+          "properties": {
+            "paddingUniform": {
+              "expr": {
+                "Literal": {
+                  "Value": "8D"
                 }
               }
             }

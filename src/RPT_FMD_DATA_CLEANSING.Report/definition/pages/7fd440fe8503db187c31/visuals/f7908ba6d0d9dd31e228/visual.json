@@ -1,13 +1,13 @@
 {
   "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.9.0/schema.json",
-  "name": "1960573785ab8bd9154e",
+  "name": "f7908ba6d0d9dd31e228",
   "position": {
-    "x": 1448,
+    "x": 32,
     "y": 208,
-    "width": 448,
-    "height": 152,
-    "z": 7000,
-    "tabOrder": 7000
+    "width": 912,
+    "height": 97,
+    "z": 20000,
+    "tabOrder": 20000
   },
   "visual": {
     "visualType": "cardVisual",
@@ -25,7 +25,7 @@
             "text": {
               "expr": {
                 "Literal": {
-                  "Value": "'Share of attempts with exact comparison'"
+                  "Value": "'Observed cleansing metrics: Rule Applications, Affected Records, Correction Rate (%)'"
                 }
               }
             },
@@ -70,7 +70,7 @@
             "show": {
               "expr": {
                 "Literal": {
-                  "Value": "true"
+                  "Value": "false"
                 }
               }
             },
@@ -206,10 +206,33 @@
             "altText": {
               "expr": {
                 "Literal": {
-                  "Value": "'Share of attempts with exact comparison'"
+                  "Value": "'Observed cleansing metrics: Rule Applications, Affected Records, Correction Rate (%)'"
                 }
               }
             }
+          }
+        }
+      ],
+      "spacing": [
+        {
+          "properties": {
+            "customizeSpacing": {
+              "expr": {
+                "Literal": {
+                  "Value": "true"
+                }
+              }
+            },
+            "verticalSpacing": {
+              "expr": {
+                "Literal": {
+                  "Value": "2D"
+                }
+              }
+            }
+          },
+          "selector": {
+            "id": "default"
           }
         }
       ]
@@ -226,11 +249,39 @@
                       "Entity": "Cleansing Executions"
                     }
                   },
-                  "Property": "Measurement Coverage (%)"
+                  "Property": "Rule Applications"
                 }
               },
-              "queryRef": "Cleansing Executions.Measurement Coverage (%)",
-              "nativeQueryRef": "Measurement Coverage (%)"
+              "queryRef": "Cleansing Executions.Rule Applications",
+              "nativeQueryRef": "Rule Applications"
+            },
+            {
+              "field": {
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Cleansing Executions"
+                    }
+                  },
+                  "Property": "Affected Records"
+                }
+              },
+              "queryRef": "Cleansing Executions.Affected Records",
+              "nativeQueryRef": "Affected Records"
+            },
+            {
+              "field": {
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Cleansing Executions"
+                    }
+                  },
+                  "Property": "Correction Rate (%)"
+                }
+              },
+              "queryRef": "Cleansing Executions.Correction Rate (%)",
+              "nativeQueryRef": "Correction Rate (%)"
             }
           ]
         }
@@ -261,7 +312,7 @@
             "showBlankAs": {
               "expr": {
                 "Literal": {
-                  "Value": "'Not measured'"
+                  "Value": "'Not observed'"
                 }
               }
             }
@@ -278,13 +329,6 @@
               "expr": {
                 "Literal": {
                   "Value": "true"
-                }
-              }
-            },
-            "text": {
-              "expr": {
-                "Literal": {
-                  "Value": "'Measurement Coverage (%)'"
                 }
               }
             },
@@ -326,6 +370,34 @@
               "expr": {
                 "Literal": {
                   "Value": "0D"
+                }
+              }
+            },
+            "style": {
+              "expr": {
+                "Literal": {
+                  "Value": "'Table'"
+                }
+              }
+            },
+            "orientation": {
+              "expr": {
+                "Literal": {
+                  "Value": "'1'"
+                }
+              }
+            },
+            "rowCount": {
+              "expr": {
+                "Literal": {
+                  "Value": "1L"
+                }
+              }
+            },
+            "columnCount": {
+              "expr": {
+                "Literal": {
+                  "Value": "3L"
                 }
               }
             }
@@ -417,6 +489,22 @@
               "expr": {
                 "Literal": {
                   "Value": "false"
+                }
+              }
+            }
+          },
+          "selector": {
+            "id": "default"
+          }
+        }
+      ],
+      "padding": [
+        {
+          "properties": {
+            "paddingUniform": {
+              "expr": {
+                "Literal": {
+                  "Value": "8D"
                 }
               }
             }

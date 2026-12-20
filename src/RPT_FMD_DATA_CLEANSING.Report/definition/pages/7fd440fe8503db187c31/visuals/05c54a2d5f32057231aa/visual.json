@@ -25,7 +25,7 @@
             "text": {
               "expr": {
                 "Literal": {
-                  "Value": "'Navigate all cleansing report pages'"
+                  "Value": "'Navigate overview, rule analysis, stewardship and execution details'"
                 }
               }
             },
@@ -188,7 +188,7 @@
             "altText": {
               "expr": {
                 "Literal": {
-                  "Value": "'Navigate all cleansing report pages'"
+                  "Value": "'Navigate overview, rule analysis, stewardship and execution details'"
                 }
               }
             }

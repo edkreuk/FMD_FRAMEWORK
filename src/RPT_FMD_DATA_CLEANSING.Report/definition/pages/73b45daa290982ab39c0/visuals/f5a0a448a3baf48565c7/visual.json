@@ -4,8 +4,8 @@
   "position": {
     "x": 32,
     "y": 208,
-    "width": 448,
-    "height": 152,
+    "width": 912,
+    "height": 97,
     "z": 4000,
     "tabOrder": 4000
   },
@@ -25,7 +25,7 @@
             "text": {
               "expr": {
                 "Literal": {
-                  "Value": "'Configured columns changed; per-attempt observations'"
+                  "Value": "'Observed cleansing metrics: Unresolved Records, Corrected Records, Measurement Coverage (%)'"
                 }
               }
             },
@@ -70,7 +70,7 @@
             "show": {
               "expr": {
                 "Literal": {
-                  "Value": "true"
+                  "Value": "false"
                 }
               }
             },
@@ -206,10 +206,33 @@
             "altText": {
               "expr": {
                 "Literal": {
-                  "Value": "'Configured columns changed; per-attempt observations'"
+                  "Value": "'Observed cleansing metrics: Unresolved Records, Corrected Records, Measurement Coverage (%)'"
                 }
               }
             }
+          }
+        }
+      ],
+      "spacing": [
+        {
+          "properties": {
+            "customizeSpacing": {
+              "expr": {
+                "Literal": {
+                  "Value": "true"
+                }
+              }
+            },
+            "verticalSpacing": {
+              "expr": {
+                "Literal": {
+                  "Value": "2D"
+                }
+              }
+            }
+          },
+          "selector": {
+            "id": "default"
           }
         }
       ]
@@ -226,11 +249,39 @@
                       "Entity": "Cleansing Executions"
                     }
                   },
-                  "Property": "Affected Records"
+                  "Property": "Unresolved Records"
                 }
               },
-              "queryRef": "Cleansing Executions.Affected Records",
-              "nativeQueryRef": "Affected Records"
+              "queryRef": "Cleansing Executions.Unresolved Records",
+              "nativeQueryRef": "Unresolved Records"
+            },
+            {
+              "field": {
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Cleansing Executions"
+                    }
+                  },
+                  "Property": "Corrected Records"
+                }
+              },
+              "queryRef": "Cleansing Executions.Corrected Records",
+              "nativeQueryRef": "Corrected Records"
+            },
+            {
+              "field": {
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Cleansing Executions"
+                    }
+                  },
+                  "Property": "Measurement Coverage (%)"
+                }
+              },
+              "queryRef": "Cleansing Executions.Measurement Coverage (%)",
+              "nativeQueryRef": "Measurement Coverage (%)"
             }
           ]
         }
@@ -252,7 +303,7 @@
                 "color": {
                   "expr": {
                     "Literal": {
-                      "Value": "'#0F766E'"
+                      "Value": "'#0B2A4A'"
                     }
                   }
                 }
@@ -261,7 +312,7 @@
             "showBlankAs": {
               "expr": {
                 "Literal": {
-                  "Value": "'Not measured'"
+                  "Value": "'Not observed'"
                 }
               }
             }
@@ -278,13 +329,6 @@
               "expr": {
                 "Literal": {
                   "Value": "true"
-                }
-              }
-            },
-            "text": {
-              "expr": {
-                "Literal": {
-                  "Value": "'Affected Records'"
                 }
               }
             },
@@ -328,6 +372,34 @@
                   "Value": "0D"
                 }
               }
+            },
+            "style": {
+              "expr": {
+                "Literal": {
+                  "Value": "'Table'"
+                }
+              }
+            },
+            "orientation": {
+              "expr": {
+                "Literal": {
+                  "Value": "'1'"
+                }
+              }
+            },
+            "rowCount": {
+              "expr": {
+                "Literal": {
+                  "Value": "1L"
+                }
+              }
+            },
+            "columnCount": {
+              "expr": {
+                "Literal": {
+                  "Value": "3L"
+                }
+              }
             }
           },
           "selector": {
@@ -364,7 +436,7 @@
                 "color": {
                   "expr": {
                     "Literal": {
-                      "Value": "'#0F766E'"
+                      "Value": "'#0B2A4A'"
                     }
                   }
                 }
@@ -417,6 +489,22 @@
               "expr": {
                 "Literal": {
                   "Value": "false"
+                }
+              }
+            }
+          },
+          "selector": {
+            "id": "default"
+          }
+        }
+      ],
+      "padding": [
+        {
+          "properties": {
+            "paddingUniform": {
+              "expr": {
+                "Literal": {
+                  "Value": "8D"
                 }
               }
             }

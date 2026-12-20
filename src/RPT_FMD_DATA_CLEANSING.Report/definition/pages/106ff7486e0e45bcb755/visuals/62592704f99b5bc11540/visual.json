@@ -21,6 +21,13 @@
                   "Value": "false"
                 }
               }
+            },
+            "text": {
+              "expr": {
+                "Literal": {
+                  "Value": "'Record counts are repeated rule observations. Applied does not verify downstream Spark writes.'"
+                }
+              }
             }
           }
         }
@@ -117,7 +124,7 @@
             "altText": {
               "expr": {
                 "Literal": {
-                  "Value": "'Applied means a DataFrame was returned; downstream Spark execution is not verified.'"
+                  "Value": "'Record counts are repeated rule observations. Applied does not verify downstream Spark writes.'"
                 }
               }
             }
@@ -133,7 +140,7 @@
               {
                 "textRuns": [
                   {
-                    "value": "Applied means a DataFrame was returned; downstream Spark execution is not verified.",
+                    "value": "Record counts are repeated rule observations. Applied does not verify downstream Spark writes.",
                     "textStyle": {
                       "fontFamily": "Segoe UI Semibold",
                       "fontSize": "14pt",

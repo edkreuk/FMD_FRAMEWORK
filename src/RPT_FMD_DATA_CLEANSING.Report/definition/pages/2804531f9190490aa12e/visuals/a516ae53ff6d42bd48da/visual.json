@@ -3,9 +3,9 @@
   "name": "a516ae53ff6d42bd48da",
   "position": {
     "x": 32,
-    "y": 552,
+    "y": 417,
     "width": 1856,
-    "height": 408,
+    "height": 543,
     "z": 5000,
     "tabOrder": 5000
   },
@@ -18,7 +18,7 @@
             "altText": {
               "expr": {
                 "Literal": {
-                  "Value": "'What happened in each recorded attempt?'"
+                  "Value": "'Rule-attempt execution history, pipeline/notebook context, errors and immutable audit snapshots'"
                 }
               }
             }
@@ -72,7 +72,7 @@
             "text": {
               "expr": {
                 "Literal": {
-                  "Value": "'What happened in each recorded attempt?'"
+                  "Value": "'Rule-attempt execution history, pipeline/notebook context, errors and immutable audit snapshots'"
                 }
               }
             },
@@ -282,6 +282,20 @@
               },
               "queryRef": "Cleansing Executions.Pipeline Run",
               "nativeQueryRef": "Pipeline Run"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Cleansing Executions"
+                    }
+                  },
+                  "Property": "Notebook Run"
+                }
+              },
+              "queryRef": "Cleansing Executions.Notebook Run",
+              "nativeQueryRef": "Notebook Run"
             },
             {
               "field": {

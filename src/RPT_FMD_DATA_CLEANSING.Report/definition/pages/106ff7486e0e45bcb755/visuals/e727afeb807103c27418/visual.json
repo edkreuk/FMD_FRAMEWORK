@@ -2,10 +2,10 @@
   "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.9.0/schema.json",
   "name": "e727afeb807103c27418",
   "position": {
-    "x": 656,
+    "x": 976,
     "y": 208,
-    "width": 608,
-    "height": 144,
+    "width": 912,
+    "height": 97,
     "z": 4000,
     "tabOrder": 4000
   },
@@ -25,7 +25,7 @@
             "text": {
               "expr": {
                 "Literal": {
-                  "Value": "''"
+                  "Value": "'Observed cleansing metrics: Quality Before (%), Quality After (%), Failed Cleansing Runs'"
                 }
               }
             },
@@ -70,7 +70,7 @@
             "show": {
               "expr": {
                 "Literal": {
-                  "Value": "true"
+                  "Value": "false"
                 }
               }
             },
@@ -206,10 +206,33 @@
             "altText": {
               "expr": {
                 "Literal": {
-                  "Value": "'How many immediate errors were recorded?'"
+                  "Value": "'Observed cleansing metrics: Quality Before (%), Quality After (%), Failed Cleansing Runs'"
                 }
               }
             }
+          }
+        }
+      ],
+      "spacing": [
+        {
+          "properties": {
+            "customizeSpacing": {
+              "expr": {
+                "Literal": {
+                  "Value": "true"
+                }
+              }
+            },
+            "verticalSpacing": {
+              "expr": {
+                "Literal": {
+                  "Value": "2D"
+                }
+              }
+            }
+          },
+          "selector": {
+            "id": "default"
           }
         }
       ]
@@ -226,11 +249,39 @@
                       "Entity": "Cleansing Executions"
                     }
                   },
-                  "Property": "Error Applications"
+                  "Property": "Quality Before (%)"
                 }
               },
-              "queryRef": "Cleansing Executions.Error Applications",
-              "nativeQueryRef": "Error Applications"
+              "queryRef": "Cleansing Executions.Quality Before (%)",
+              "nativeQueryRef": "Quality Before (%)"
+            },
+            {
+              "field": {
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Cleansing Executions"
+                    }
+                  },
+                  "Property": "Quality After (%)"
+                }
+              },
+              "queryRef": "Cleansing Executions.Quality After (%)",
+              "nativeQueryRef": "Quality After (%)"
+            },
+            {
+              "field": {
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Cleansing Executions"
+                    }
+                  },
+                  "Property": "Failed Cleansing Runs"
+                }
+              },
+              "queryRef": "Cleansing Executions.Failed Cleansing Runs",
+              "nativeQueryRef": "Failed Cleansing Runs"
             }
           ]
         }
@@ -252,7 +303,7 @@
                 "color": {
                   "expr": {
                     "Literal": {
-                      "Value": "'#B42318'"
+                      "Value": "'#0B2A4A'"
                     }
                   }
                 }
@@ -261,7 +312,7 @@
             "showBlankAs": {
               "expr": {
                 "Literal": {
-                  "Value": "'No results'"
+                  "Value": "'Not observed'"
                 }
               }
             }
@@ -278,13 +329,6 @@
               "expr": {
                 "Literal": {
                   "Value": "true"
-                }
-              }
-            },
-            "text": {
-              "expr": {
-                "Literal": {
-                  "Value": "'Error Applications'"
                 }
               }
             },
@@ -328,6 +372,34 @@
                   "Value": "0D"
                 }
               }
+            },
+            "style": {
+              "expr": {
+                "Literal": {
+                  "Value": "'Table'"
+                }
+              }
+            },
+            "orientation": {
+              "expr": {
+                "Literal": {
+                  "Value": "'1'"
+                }
+              }
+            },
+            "rowCount": {
+              "expr": {
+                "Literal": {
+                  "Value": "1L"
+                }
+              }
+            },
+            "columnCount": {
+              "expr": {
+                "Literal": {
+                  "Value": "3L"
+                }
+              }
             }
           },
           "selector": {
@@ -364,7 +436,7 @@
                 "color": {
                   "expr": {
                     "Literal": {
-                      "Value": "'#B42318'"
+                      "Value": "'#0B2A4A'"
                     }
                   }
                 }
@@ -417,6 +489,22 @@
               "expr": {
                 "Literal": {
                   "Value": "false"
+                }
+              }
+            }
+          },
+          "selector": {
+            "id": "default"
+          }
+        }
+      ],
+      "padding": [
+        {
+          "properties": {
+            "paddingUniform": {
+              "expr": {
+                "Literal": {
+                  "Value": "8D"
                 }
               }
             }

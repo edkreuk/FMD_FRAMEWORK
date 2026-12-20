@@ -1,7 +1,7 @@
 {
   "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/page/2.1.0/schema.json",
   "name": "106ff7486e0e45bcb755",
-  "displayName": "Cleansing overview",
+  "displayName": "Cleansing Overview",
   "displayOption": "FitToPage",
   "height": 1080,
   "width": 1920,

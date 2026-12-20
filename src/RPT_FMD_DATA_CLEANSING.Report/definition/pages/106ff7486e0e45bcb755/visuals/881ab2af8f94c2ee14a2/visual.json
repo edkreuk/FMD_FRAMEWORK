@@ -3,9 +3,9 @@
   "name": "881ab2af8f94c2ee14a2",
   "position": {
     "x": 32,
-    "y": 376,
+    "y": 417,
     "width": 912,
-    "height": 584,
+    "height": 240,
     "z": 6000,
     "tabOrder": 6000
   },
@@ -18,7 +18,7 @@
             "altText": {
               "expr": {
                 "Literal": {
-                  "Value": "'When were rules applied?'"
+                  "Value": "'Evaluated and modified observations over time'"
                 }
               }
             }
@@ -72,7 +72,7 @@
             "text": {
               "expr": {
                 "Literal": {
-                  "Value": "'When were rules applied?'"
+                  "Value": "'Evaluated and modified observations over time'"
                 }
               }
             },
@@ -155,11 +155,25 @@
                       "Entity": "Cleansing Executions"
                     }
                   },
-                  "Property": "Rule Applications"
+                  "Property": "Records Evaluated"
                 }
               },
-              "queryRef": "Cleansing Executions.Rule Applications",
-              "nativeQueryRef": "Rule Applications"
+              "queryRef": "Cleansing Executions.Records Evaluated",
+              "nativeQueryRef": "Records Evaluated"
+            },
+            {
+              "field": {
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Cleansing Executions"
+                    }
+                  },
+                  "Property": "Affected Records"
+                }
+              },
+              "queryRef": "Cleansing Executions.Affected Records",
+              "nativeQueryRef": "Affected Records"
             }
           ]
         }
@@ -187,7 +201,7 @@
       "dataPoint": [
         {
           "properties": {
-            "defaultColor": {
+            "fill": {
               "solid": {
                 "color": {
                   "expr": {
@@ -198,6 +212,27 @@
                 }
               }
             }
+          },
+          "selector": {
+            "metadata": "Cleansing Executions.Records Evaluated"
+          }
+        },
+        {
+          "properties": {
+            "fill": {
+              "solid": {
+                "color": {
+                  "expr": {
+                    "Literal": {
+                      "Value": "'#0F766E'"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "selector": {
+            "metadata": "Cleansing Executions.Affected Records"
           }
         }
       ]

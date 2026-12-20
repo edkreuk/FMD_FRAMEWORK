@@ -21,6 +21,13 @@
                   "Value": "false"
                 }
               }
+            },
+            "text": {
+              "expr": {
+                "Literal": {
+                  "Value": "'Duration covers invocation, not downstream Spark. Repeated record corrections are not tracked.'"
+                }
+              }
             }
           }
         }
@@ -117,7 +124,7 @@
             "altText": {
               "expr": {
                 "Literal": {
-                  "Value": "'Duration measures function invocation, not downstream Spark processing.'"
+                  "Value": "'Duration covers invocation, not downstream Spark. Repeated record corrections are not tracked.'"
                 }
               }
             }
@@ -133,7 +140,7 @@
               {
                 "textRuns": [
                   {
-                    "value": "Duration measures function invocation, not downstream Spark processing.",
+                    "value": "Duration covers invocation, not downstream Spark. Repeated record corrections are not tracked.",
                     "textStyle": {
                       "fontFamily": "Segoe UI Semibold",
                       "fontSize": "14pt",

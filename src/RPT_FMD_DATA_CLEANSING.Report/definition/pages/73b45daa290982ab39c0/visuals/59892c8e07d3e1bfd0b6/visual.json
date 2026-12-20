@@ -25,7 +25,7 @@
             "text": {
               "expr": {
                 "Literal": {
-                  "Value": "'Record observations and paired quality measurement caveats'"
+                  "Value": "'Repeated attempts are observations, not open issues. Blank means unmeasured; Silver DQ is separate.'"
                 }
               }
             }
@@ -124,7 +124,7 @@
             "altText": {
               "expr": {
                 "Literal": {
-                  "Value": "'Record observations and paired quality measurement caveats'"
+                  "Value": "'Repeated attempts are observations, not open issues. Blank means unmeasured; Silver DQ is separate.'"
                 }
               }
             }
@@ -140,7 +140,7 @@
               {
                 "textRuns": [
                   {
-                    "value": "Counts repeat across rules/retries. Blank means unmeasured. Paired quality is not proof of Spark table writes.",
+                    "value": "Repeated attempts are observations, not open issues. Blank means unmeasured; Silver DQ is separate.",
                     "textStyle": {
                       "fontFamily": "Segoe UI Semibold",
                       "fontSize": "14pt",

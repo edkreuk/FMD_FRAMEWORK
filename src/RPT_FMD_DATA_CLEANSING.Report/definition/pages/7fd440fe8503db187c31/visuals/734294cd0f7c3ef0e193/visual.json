@@ -3,9 +3,9 @@
   "name": "734294cd0f7c3ef0e193",
   "position": {
     "x": 32,
-    "y": 640,
+    "y": 681,
     "width": 1856,
-    "height": 320,
+    "height": 279,
     "z": 5000,
     "tabOrder": 5000
   },
@@ -18,7 +18,7 @@
             "altText": {
               "expr": {
                 "Literal": {
-                  "Value": "'Which functions have longer average invocations?'"
+                  "Value": "'Rule statistics by dataset, layer, function and ordinal'"
                 }
               }
             }
@@ -72,7 +72,7 @@
             "text": {
               "expr": {
                 "Literal": {
-                  "Value": "'Which functions have longer average invocations?'"
+                  "Value": "'Rule statistics by dataset, layer, function and ordinal'"
                 }
               }
             },
@@ -134,6 +134,34 @@
                 "Column": {
                   "Expression": {
                     "SourceRef": {
+                      "Entity": "Entity"
+                    }
+                  },
+                  "Property": "Entity"
+                }
+              },
+              "queryRef": "Entity.Entity",
+              "nativeQueryRef": "Entity"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Entity"
+                    }
+                  },
+                  "Property": "Layer"
+                }
+              },
+              "queryRef": "Entity.Layer",
+              "nativeQueryRef": "Layer"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
                       "Entity": "Rule"
                     }
                   },
@@ -142,6 +170,20 @@
               },
               "queryRef": "Rule.Function",
               "nativeQueryRef": "Function"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Rule"
+                    }
+                  },
+                  "Property": "Rule Ordinal"
+                }
+              },
+              "queryRef": "Rule.Rule Ordinal",
+              "nativeQueryRef": "Rule Ordinal"
             }
           ]
         },
@@ -160,6 +202,62 @@
               },
               "queryRef": "Cleansing Executions.Rule Applications",
               "nativeQueryRef": "Rule Applications"
+            },
+            {
+              "field": {
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Cleansing Executions"
+                    }
+                  },
+                  "Property": "Affected Records"
+                }
+              },
+              "queryRef": "Cleansing Executions.Affected Records",
+              "nativeQueryRef": "Affected Records"
+            },
+            {
+              "field": {
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Cleansing Executions"
+                    }
+                  },
+                  "Property": "Corrected Records"
+                }
+              },
+              "queryRef": "Cleansing Executions.Corrected Records",
+              "nativeQueryRef": "Corrected Records"
+            },
+            {
+              "field": {
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Cleansing Executions"
+                    }
+                  },
+                  "Property": "Correction Rate (%)"
+                }
+              },
+              "queryRef": "Cleansing Executions.Correction Rate (%)",
+              "nativeQueryRef": "Correction Rate (%)"
+            },
+            {
+              "field": {
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Cleansing Executions"
+                    }
+                  },
+                  "Property": "Error Applications"
+                }
+              },
+              "queryRef": "Cleansing Executions.Error Applications",
+              "nativeQueryRef": "Error Applications"
             },
             {
               "field": {
@@ -188,7 +286,7 @@
                     "Entity": "Cleansing Executions"
                   }
                 },
-                "Property": "Average Invocation Duration (ms)"
+                "Property": "Affected Records"
               }
             },
             "direction": "Descending"
@@ -205,8 +303,48 @@
         "levels": [
           {
             "queryRefs": [
+              "Entity.Entity"
+            ],
+            "isCollapsed": false,
+            "isPinned": true,
+            "identityKeys": [
+              {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Entity"
+                    }
+                  },
+                  "Property": "Entity"
+                }
+              }
+            ]
+          },
+          {
+            "queryRefs": [
+              "Entity.Layer"
+            ],
+            "isCollapsed": false,
+            "isPinned": true,
+            "identityKeys": [
+              {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Entity"
+                    }
+                  },
+                  "Property": "Layer"
+                }
+              }
+            ]
+          },
+          {
+            "queryRefs": [
               "Rule.Function"
             ],
+            "isCollapsed": false,
+            "isPinned": true,
             "identityKeys": [
               {
                 "Column": {
@@ -218,10 +356,29 @@
                   "Property": "Function"
                 }
               }
+            ]
+          },
+          {
+            "queryRefs": [
+              "Rule.Rule Ordinal"
             ],
-            "isCollapsed": false
+            "isCollapsed": false,
+            "isPinned": true,
+            "identityKeys": [
+              {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Rule"
+                    }
+                  },
+                  "Property": "Rule Ordinal"
+                }
+              }
+            ]
           }
-        ]
+        ],
+        "root": {}
       }
     ],
     "objects": {

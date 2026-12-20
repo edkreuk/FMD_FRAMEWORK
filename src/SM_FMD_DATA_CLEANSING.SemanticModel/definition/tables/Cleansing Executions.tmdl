@@ -56,6 +56,16 @@ table 'Cleansing Executions'
 		formatString: #,0
 		displayFolder: Record Outcomes
 
+	/// Modified share of evaluated record observations, weighted across measured rule attempts. Blank without a nonzero measured population; not a distinct-record rate.
+	measure 'Cleansing Rate (%)' = DIVIDE ( [Affected Records], [Records Evaluated] )
+		formatString: 0.0%
+		displayFolder: Record Outcomes
+
+	/// Distinct nonblank notebook runs with an observed cleansing invocation or measurement error. Does not count unlogged downstream Spark or pipeline failures.
+	measure 'Failed Cleansing Runs' = CALCULATE ( DISTINCTCOUNTNOBLANK ( 'Cleansing Executions'[Notebook Run] ), KEEPFILTERS ( 'Cleansing Executions'[Status] = "Error" || 'Cleansing Executions'[Measurement Status] = "Error" ) )
+		formatString: #,0
+		displayFolder: Applications
+
 	/// Changed records passing every explicitly associated DQ rule afterwards. Blank when no validated measurement exists.
 	measure 'Corrected Records' = CALCULATE ( SUM ( 'Cleansing Executions'[Corrected Record Count] ), KEEPFILTERS ( 'Cleansing Executions'[Measurement Status] = "Measured" ) )
 		formatString: #,0

@@ -3,14 +3,14 @@
   "name": "c909c80c5653bcce11a5",
   "position": {
     "x": 976,
-    "y": 208,
+    "y": 417,
     "width": 912,
-    "height": 408,
+    "height": 240,
     "z": 4000,
     "tabOrder": 4000
   },
   "visual": {
-    "visualType": "lineChart",
+    "visualType": "barChart",
     "visualContainerObjects": {
       "general": [
         {
@@ -18,7 +18,7 @@
             "altText": {
               "expr": {
                 "Literal": {
-                  "Value": "'How does invocation duration vary over time?'"
+                  "Value": "'Functions ranked by observed modifications'"
                 }
               }
             }
@@ -72,7 +72,7 @@
             "text": {
               "expr": {
                 "Literal": {
-                  "Value": "'How does invocation duration vary over time?'"
+                  "Value": "'Functions ranked by observed modifications'"
                 }
               }
             },
@@ -134,14 +134,14 @@
                 "Column": {
                   "Expression": {
                     "SourceRef": {
-                      "Entity": "Date"
+                      "Entity": "Rule"
                     }
                   },
-                  "Property": "Date"
+                  "Property": "Function"
                 }
               },
-              "queryRef": "Date.Date",
-              "nativeQueryRef": "Date"
+              "queryRef": "Rule.Function",
+              "nativeQueryRef": "Function"
             }
           ]
         },
@@ -155,11 +155,11 @@
                       "Entity": "Cleansing Executions"
                     }
                   },
-                  "Property": "Average Invocation Duration (ms)"
+                  "Property": "Affected Records"
                 }
               },
-              "queryRef": "Cleansing Executions.Average Invocation Duration (ms)",
-              "nativeQueryRef": "Average Invocation Duration (ms)"
+              "queryRef": "Cleansing Executions.Affected Records",
+              "nativeQueryRef": "Affected Records"
             }
           ]
         }
@@ -168,16 +168,16 @@
         "sort": [
           {
             "field": {
-              "Column": {
+              "Measure": {
                 "Expression": {
                   "SourceRef": {
-                    "Entity": "Date"
+                    "Entity": "Cleansing Executions"
                   }
                 },
-                "Property": "Date"
+                "Property": "Affected Records"
               }
             },
-            "direction": "Ascending"
+            "direction": "Descending"
           }
         ],
         "isDefaultSort": false
@@ -192,7 +192,7 @@
                 "color": {
                   "expr": {
                     "Literal": {
-                      "Value": "'#6B3FA0'"
+                      "Value": "'#0F766E'"
                     }
                   }
                 }

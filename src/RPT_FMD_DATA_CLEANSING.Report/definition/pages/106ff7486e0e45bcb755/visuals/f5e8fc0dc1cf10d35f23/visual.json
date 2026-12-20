@@ -3,9 +3,9 @@
   "name": "f5e8fc0dc1cf10d35f23",
   "position": {
     "x": 976,
-    "y": 376,
+    "y": 681,
     "width": 912,
-    "height": 584,
+    "height": 279,
     "z": 7000,
     "tabOrder": 7000
   },
@@ -18,7 +18,7 @@
             "altText": {
               "expr": {
                 "Literal": {
-                  "Value": "'Which entities have recorded errors?'"
+                  "Value": "'Datasets ranked by measured cleansing rate'"
                 }
               }
             }
@@ -72,7 +72,7 @@
             "text": {
               "expr": {
                 "Literal": {
-                  "Value": "'Which entities have recorded errors?'"
+                  "Value": "'Datasets ranked by measured cleansing rate'"
                 }
               }
             },
@@ -169,11 +169,11 @@
                       "Entity": "Cleansing Executions"
                     }
                   },
-                  "Property": "Rule Applications"
+                  "Property": "Records Evaluated"
                 }
               },
-              "queryRef": "Cleansing Executions.Rule Applications",
-              "nativeQueryRef": "Rule Applications"
+              "queryRef": "Cleansing Executions.Records Evaluated",
+              "nativeQueryRef": "Records Evaluated"
             },
             {
               "field": {
@@ -183,11 +183,25 @@
                       "Entity": "Cleansing Executions"
                     }
                   },
-                  "Property": "Error Applications"
+                  "Property": "Affected Records"
                 }
               },
-              "queryRef": "Cleansing Executions.Error Applications",
-              "nativeQueryRef": "Error Applications"
+              "queryRef": "Cleansing Executions.Affected Records",
+              "nativeQueryRef": "Affected Records"
+            },
+            {
+              "field": {
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Cleansing Executions"
+                    }
+                  },
+                  "Property": "Cleansing Rate (%)"
+                }
+              },
+              "queryRef": "Cleansing Executions.Cleansing Rate (%)",
+              "nativeQueryRef": "Cleansing Rate (%)"
             }
           ]
         }
@@ -202,7 +216,7 @@
                     "Entity": "Cleansing Executions"
                   }
                 },
-                "Property": "Error Applications"
+                "Property": "Cleansing Rate (%)"
               }
             },
             "direction": "Descending"
@@ -221,6 +235,8 @@
             "queryRefs": [
               "Entity.Entity"
             ],
+            "isCollapsed": false,
+            "isPinned": true,
             "identityKeys": [
               {
                 "Column": {
@@ -232,13 +248,14 @@
                   "Property": "Entity"
                 }
               }
-            ],
-            "isCollapsed": false
+            ]
           },
           {
             "queryRefs": [
               "Entity.Layer"
             ],
+            "isCollapsed": false,
+            "isPinned": true,
             "identityKeys": [
               {
                 "Column": {
@@ -250,10 +267,10 @@
                   "Property": "Layer"
                 }
               }
-            ],
-            "isCollapsed": false
+            ]
           }
-        ]
+        ],
+        "root": {}
       }
     ],
     "objects": {

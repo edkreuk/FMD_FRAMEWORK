@@ -322,7 +322,18 @@ Setup can also create or update **SM_FMD_DATA_CLEANSING** and **FMD Data Cleansi
 deploy_data_cleansing_reporting = True
 ```
 
-This setting controls reporting deployment only; it does not disable loader auditing. The DirectQuery model reads four `reporting.vw_Cleansing*` views with Entity, Rule and Date dimensions. The report provides **Cleansing overview**, **Cleansing trends**, **Entity and rule detail**, and **Cleansing outcomes** pages with synchronized date/layer slicers and function/status/run/domain/measurement-status filters in the filter pane. Application rate is Applied attempts divided by all attempts, not a data-quality score or overall pipeline-success rate. No attempts produces a blank rate; an all-error selection produces zero. Timestamps follow database time; totals include repeated attempts. Missing/deleted entities and changed rule snapshots remain visible.
+This setting controls reporting deployment only; it does not disable loader auditing. The DirectQuery model reads four `reporting.vw_Cleansing*` views with Entity, Rule and Date dimensions. The report provides **Cleansing Overview**, **Cleansing Rule Analysis**, **Data Quality and Stewardship**, and **Cleansing Execution Details** pages with synchronized date/layer slicers and function/status/run/domain/measurement-status filters in the filter pane. Application rate is Applied attempts divided by all attempts, not a data-quality score or overall pipeline-success rate. No attempts produces a blank rate; an all-error selection produces zero. Timestamps follow database time; totals include repeated attempts. Missing/deleted entities and changed rule snapshots remain visible.
+
+| Page | Audience | Available cleansing telemetry |
+|---|---|---|
+| Cleansing Overview | Platform operations and data governance | Evaluated/modified observations, cleansing rate, paired quality scores, observed failed runs, trends, domain operations, functions and datasets ranked by cleansing rate |
+| Cleansing Rule Analysis | Data engineers | Application statistics, modifications, correction rate, errors and invocation duration by dataset, layer, function and rule ordinal |
+| Data Quality and Stewardship | Data stewards and domain owners | Unresolved observations, correction outcomes, paired quality trends, measurement coverage and domain/dataset breakdowns; Silver DQ remains a separate process |
+| Cleansing Execution Details | Data engineers and operations | Attempt history, pipeline/notebook run IDs, configuration snapshots, rule results, error/measurement details and aggregate outcomes |
+
+**Cleansing Rate (%)** divides modified observations by evaluated observations across measured attempts; it is not a distinct-record rate. **Failed Cleansing Runs** counts distinct nonblank notebook runs with a recorded invocation or measurement error, not unlogged downstream Spark or pipeline failures. The execution page exposes run IDs for tracing to Fabric; it does not import pipeline activity history.
+
+The report explicitly marks unsupported metrics rather than inventing values: rejected records/references (cleansing is row-preserving), record-level repeated corrections, open-issue lifecycle, severity, SLA compliance, data-product ownership and recurring upstream issues. Unresolved observations are neither rejected records nor distinct open issues. The existing aggregate audit does not identify individual records across runs.
 
 All pages share the Data Quality report's FMD cover wallpaper, teal (`#0F766E`) canvas at 30% transparency, upper-left logo, typography, white KPI panels and mint/teal navigation. Status colors remain consistent: Applied uses green, Error uses red and Unknown uses navy.
 

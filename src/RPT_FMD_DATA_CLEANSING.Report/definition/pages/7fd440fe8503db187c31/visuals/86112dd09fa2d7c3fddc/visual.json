@@ -21,6 +21,13 @@
                   "Value": "false"
                 }
               }
+            },
+            "text": {
+              "expr": {
+                "Literal": {
+                  "Value": "'Cleansing Rule Analysis'"
+                }
+              }
             }
           }
         }
@@ -117,7 +124,7 @@
             "altText": {
               "expr": {
                 "Literal": {
-                  "Value": "'Compare application volume and invocation time'"
+                  "Value": "'Cleansing Rule Analysis'"
                 }
               }
             }
@@ -133,10 +140,23 @@
               {
                 "textRuns": [
                   {
-                    "value": "Compare application volume and invocation time",
+                    "value": "Cleansing Rule Analysis",
                     "textStyle": {
                       "fontFamily": "Segoe UI Semibold",
                       "fontSize": "28pt",
+                      "color": "#F8FAFC"
+                    }
+                  }
+                ],
+                "horizontalTextAlignment": "left"
+              },
+              {
+                "textRuns": [
+                  {
+                    "value": "Data engineers",
+                    "textStyle": {
+                      "fontFamily": "Segoe UI Semibold",
+                      "fontSize": "14pt",
                       "color": "#F8FAFC"
                     }
                   }
