@@ -39,19 +39,7 @@ Modular design allows custom logic, new transformations, and custom patterns wit
 Track rows processed, load statuses, timestamps, and operational metrics through centralized metadata.
 
 ## 🏗️ Architecture Overview
-The FMD Framework is built on top of core **Microsoft Fabric** capabilities:
-
-The FMD Framework uses a modular architecture that separates data, code, and orchestration for enhanced security and manageability.
-
-- **[Workspace architecture](https://fmd-framework-documentation.vercel.app/docs/explanation/architecture)**
-- **[Medallion architecture](https://fmd-framework-documentation.vercel.app/docs/explanation/architecture)**
-- **[Supported data sources](https://fmd-framework-documentation.vercel.app/docs/reference/supported-sources)**
-- **[Data Cleansing](https://fmd-framework-documentation.vercel.app/docs/reference/data-cleansing)**
-- **[Logging and auditing](https://fmd-framework-documentation.vercel.app/docs/reference/logging-and-auditing)**  
-- **[Variable Library](https://fmd-framework-documentation.vercel.app/docs/reference/variable-libraries)**
-- **[Data Pipelines and Notebooks](https://fmd-framework-documentation.vercel.app/docs/reference/pipelines)**
-- **[Taskflow orchestration](https://fmd-framework-documentation.vercel.app/docs/explanation/architecture)**
-- **[Business Domains](https://fmd-framework-documentation.vercel.app/docs/explanation/business-domains)**
+The FMD Framework uses core **Microsoft Fabric** capabilities and a modular architecture that separates data, code, and orchestration. See the [FMD Framework documentation](https://erwindekreuk.com/fmd-framework/) for detailed architecture and reference guides.
 
 ## Deployment and getting started
 
@@ -62,7 +50,7 @@ To get started:
 3. Configure the deployment parameters as per your environment.
 4. Deploy the FMD Framework using the provided deployment scripts.
 5. Import the taskflow and configure your workspaces as recommended.
-6. Refer to the **[FMD Framework documentation](https://fmd-framework-documentation.vercel.app/)** for data model, pipelines, and logging.
+6. Refer to the **[FMD Framework documentation](https://erwindekreuk.com/fmd-framework/)** for data model, pipelines, and logging.
 
 ### Pipeline schedule group parameter
 
@@ -81,12 +69,10 @@ Review the **[Business Domain Deployment Framework Deployment Guide](./FMD_BUSIN
 
 | Resource | Description |
 |----------|-------------|
-| **[FMD Integration Framework reference](https://fmd-framework-documentation.vercel.app/docs/how-to/add-an-entity)** |Overview on how to add sources and demo data to the FMD Framework |
-| **[FMD Data Model reference](https://fmd-framework-documentation.vercel.app/docs/reference/data-model)** | Overview of the data model used in the FMD Framework |
-| **[Configure and load demo data](https://fmd-framework-documentation.vercel.app/docs/how-to/add-an-entity)** | Instructions for loading demo data into the FMD Framework |
+| **[FMD Framework documentation](https://erwindekreuk.com/fmd-framework/)** | Detailed guidance for integration, the data model, demo data, and framework operations |
 
 ## Troubleshooting
-[Troubleshooting](https://fmd-framework-documentation.vercel.app/docs/how-to/diagnose-a-failed-load)
+[Troubleshooting guidance](https://erwindekreuk.com/fmd-framework/)
 
 ## 📚 Documentation
 Full overview & tutorials: https://erwindekreuk.com/fmd-framework/
