@@ -12,6 +12,18 @@ Author: edkreuk
 
 Use the FMD setup notebook to provision the framework's Fabric workspaces and artifacts. This page summarizes the deployment flow; see the [FMD Framework documentation](https://erwindekreuk.com/fmd-framework/) for detailed architecture, configuration, and operating guidance.
 
+## What the framework provides
+
+FMD is a metadata-driven data integration framework for Microsoft Fabric. It combines:
+
+- **Fabric SQL Database** for the configuration metadata and logging.
+- **Data Factory pipelines** that orchestrate loads from that metadata.
+- **Reusable Spark notebooks** for processing and data quality.
+- **Lakehouses and OneLake** following a Landing Zone → Bronze → Silver medallion pattern.
+- **Operational monitoring** through logged audit data, with Power BI reporting.
+
+Processing capabilities include full and incremental loads, change detection, standardization and deduplication, historical tracking (SCD Type 2 in Silver), configurable cleansing and validation, and execution auditing. See the detailed documentation for each capability.
+
 ## Before you deploy
 
 - Have access to the target Fabric capacity and permission to create or configure the required workspaces and items.
